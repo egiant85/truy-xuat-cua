@@ -1,12 +1,15 @@
-# Bàn giao: app truy xuất cua (21/12/2026)
+# Bàn giao: app truy xuất cua (21/12/2026, cập nhật 22/12/2026)
 
 Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuyện cũ) tiếp tục được ngay. Đọc tệp này trước, rồi mới đọc `CLAUDE.md`, `README.md` và `docs/`.
 
 ## Điều phải biết trước tiên
 
-- Dự án KHÔNG nằm trong git, không có kho mã từ xa. Máy ảo của phiên làm việc là tạm thời, hết phiên là mất.
-- Bản lưu bền duy nhất là tệp `truy-xuat-cua.zip` đã gửi cho Giant ngày 21/12/2026 (có kèm tệp bàn giao này). Phiên mới phải nhờ Giant tải tệp zip đó lên rồi giải nén.
-- Nên đề nghị Giant cho đưa dự án vào một kho mã riêng tư để không phụ thuộc tệp zip. Chưa làm vì Giant chưa yêu cầu; không tự commit, không tự đẩy mã khi chưa được bảo.
+- Từ ngày 22/12/2026 dự án nằm trong kho mã `egiant85/truy-xuat-cua` trên GitHub, nhánh `main`. Giant bảo đẩy thẳng lên nhánh mặc định, không tạo yêu cầu gộp.
+- Một bản đính chính: bản bàn giao ngày 21/12/2026 ghi "dự án không nằm trong git". Điều đó đúng vào ngày 21/12/2026 và không còn đúng nữa.
+- Kho đang ở chế độ CÔNG KHAI (kiểm ngày 22/12/2026). Trước đó Giant chọn "Lập kho mã riêng tư", nên chế độ hiển thị của kho còn chờ Giant quyết. Kiểm lại bằng lệnh: `gh api repos/egiant85/truy-xuat-cua --jq .visibility`.
+- Vì kho đang công khai: tuyệt đối không ghi vào kho dữ liệu khách hàng, khóa bí mật, tệp `.env`, thư mục `data` hay `du-lieu-mau/`.
+- Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
+- Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
 
 ## Tình trạng
 
@@ -42,10 +45,11 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 9. Tài liệu tổng hợp Giant gửi là của một nhà cung cấp phần mềm: chỉ học cấu trúc, không nêu tên, không dùng mã hay tên mẫu của họ.
 10. Mọi dữ liệu mẫu và dữ liệu thử đều là giả định. Không lưu số CCCD. Trang công khai chỉ hiện mã hộ, xã, số kg.
 11. Tên mô hình đọc ảnh trong `src/config.js`, `README.md`, `.env.example` là cài đặt của app, giữ nguyên.
+12. Kho mã: ngày 22/12/2026 Giant chọn "Lập kho mã riêng tư", sau đó báo đã tạo kho công khai `egiant85/truy-xuat-cua` và bảo đẩy lên nhánh mặc định. Mã được đẩy lên theo lời đó; đã quét trước khi đẩy: không có khóa bí mật, thư điện tử, số điện thoại hay số căn cước thật.
 
 ## Thay đổi trong đợt 21/12/2026
 
-Không có nhánh, không có commit (không dùng git). Các tệp đã đổi:
+Lúc làm đợt này dự án chưa dùng git. Ngày 22/12/2026 toàn bộ mã nguồn được ghi vào kho trong một bản ghi: `7110bbe` "Đưa mã nguồn app truy xuất cua vào kho", nằm trên bản ghi đầu của kho `fa6b481`. Các tệp đã đổi trong đợt:
 
 - `src/control.js` (mới: sổ kiểm soát, mục `haoCB`, chọn lô đại diện của chuỗi)
 - `src/forms.js` (mới: ba biểu mẫu in; cột mã chỉ xuống dòng sau dấu gạch)
@@ -59,7 +63,7 @@ Tệp chỉ đọc, không được sửa: `CLAUDE.md`, `docs/01`, `docs/02`, `d
 
 ## Đã kiểm bằng cách nào (ngày 21/12/2026, do chính phiên này chạy)
 
-- `npm test`: 513/513 đạt. Chạy hai lần: trên thư mục dự án, và trên bản giải nén sạch của tệp zip sau `npm ci`.
+- `npm test`: 513/513 đạt. Chạy ba lần: trên thư mục dự án, trên bản giải nén sạch của tệp zip sau `npm ci` (21/12/2026), và trên bản xuất sạch của bản ghi `7110bbe` sau `npm ci` (22/12/2026).
 - Ba kịch bản trình duyệt chạy bằng Chromium không màn hình, giả lập cỡ điện thoại, máy chủ app chạy tại chỗ với thư mục dữ liệu trống:
   - `kich-ban.cjs`: 112/112 bước, không có lỗi trên bảng điều khiển trình duyệt.
   - `kiem-soat.cjs`: 40/40 bước.
@@ -88,17 +92,23 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Số hóa quy trình công ty chủ chuỗi | Bộ quy trình, quy định, biểu mẫu | Giant gửi; Giant bảo để sau |
 | Tự cấn trừ công nợ khi bên khác trả thay | Câu trả lời có muốn hay không | Giant |
 | Xác nhận cách hiểu "công ty code/cốt" | Một câu xác nhận | Giant |
+| Chế độ hiển thị của kho mã (công khai hay riêng tư) | Giant quyết; đổi trong phần Settings của kho, mục Change visibility | Giant |
 | Thử trên điện thoại, máy in thật | Người thật thử vài chuyến đầu | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
 
 ## Việc đầu tiên của phiên mới
 
-1. Nhờ Giant tải `truy-xuat-cua.zip` (bản 21/12/2026) lên, giải nén vào thư mục làm việc.
-2. Chạy:
+1. Lấy mã từ kho `egiant85/truy-xuat-cua`, nhánh `main` (nếu phiên chưa có kho này thì nhờ Giant gắn kho vào phiên). Kiểm đang đứng đúng nhánh:
 
 ```bash
-cd truy-xuat-cua && npm ci && npm test
+git branch --show-current && git log --oneline -3
+```
+
+2. Cài thư viện và chạy kiểm thử:
+
+```bash
+npm ci && npm test
 ```
 
 Kết quả phải là 513 kiểm thử, 513 đạt. Nếu khác, dừng lại tìm nguyên nhân trước khi sửa gì.
@@ -139,13 +149,13 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 - Khi viết kiểm thử về hao hụt: kg hàng lỗi loại ra ngay lúc nhận nằm ngoài "kg vào chuỗi", đừng cộng vào hai lần.
 - Việc tạo lô chỉ hủy được khi lô chưa có lô con và chưa có việc nào khác.
 - Thời điểm ghi không được trước lúc lô ra đời (cho lệch 10 phút) và không được sau hiện tại quá 1 ngày.
-- Trước khi đóng gói giao Giant: quét lại chữ Hán và tên nhà cung cấp phần mềm; không đưa `node_modules`, `data`, `.env`, kết quả kịch bản vào tệp zip.
+- Trước khi đóng gói giao Giant hoặc ghi vào kho: quét lại chữ Hán, tên nhà cung cấp phần mềm, khóa bí mật và thông tin cá nhân; không đưa `node_modules`, `data`, `.env`, kết quả kịch bản vào tệp zip hay vào kho (tệp `.gitignore` đã loại các mục này).
 - Chỉ dừng máy chủ do chính mình khởi động, dừng theo số tiến trình.
 
 ## Rà soát theo kỹ năng
 
 - Đạt, kiểm thử: mỗi lỗi sửa trong đợt đều có tình huống kiểm thử kèm theo; chạy lại toàn bộ sau lần sửa mã cuối.
-- Lưu ý, lưu trữ mã: dự án không có git nên không có lịch sử thay đổi và không có bản lưu ngoài tệp zip. Đề xuất: Giant cho lập kho mã riêng tư.
+- Đã xử lý, lưu trữ mã: ngày 22/12/2026 dự án được đưa vào kho `egiant85/truy-xuat-cua`. Còn lại: Giant quyết kho để công khai hay riêng tư.
 - Lưu ý, công cụ thử: các tệp khởi động máy chủ thử nằm ở thư mục tạm của phiên, đã mất theo phiên; lệnh tương đương ghi ở mục "Cách chạy và thử". Đề xuất: thêm một lệnh `npm` chạy cả ba kịch bản trình duyệt.
 - Lưu ý, tiếp cận thông tin: không thử được thiết bị thật và máy in thật từ máy ảo; cần Giant thử.
 - Bàn giao: máy chủ thử đã dừng, không còn tiến trình nào của phiên chạy nền.
