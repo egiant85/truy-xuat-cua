@@ -1,0 +1,35 @@
+// Thử quét mã QR bằng camera của trình duyệt (camera giả phát hình một tem QR). Chạy sau kich-ban.cjs, dùng dữ liệu kịch bản đã tạo.
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const QRCode = require('qrcode');
+const B = process.env.B || 'http://localhost:3100';
+const S = (process.env.OUT || path.join(__dirname, 'ket-qua')).replace(/\/?$/, '/');
+(async () => {
+  const kq = JSON.parse(fs.readFileSync(S + 'ket-qua.json', 'utf8'));
+  const code = kq.codes.boxes[3], link = kq.links['Kho xưởng'];
+  const svg = await QRCode.toString(`${B}/q/${code}`, { type: 'svg', margin: 2 });
+  const b0 = await chromium.launch();
+  const p0 = await b0.newPage({ viewport: { width: 640, height: 480 } });
+  await p0.setContent(`<body style="margin:0;background:#888;display:grid;place-items:center;height:480px"><div style="width:300px;background:#fff">${svg}</div></body>`);
+  const jpg = await p0.screenshot({ type: 'jpeg', quality: 90 });
+  await b0.close();
+  fs.writeFileSync(S + 'qr.mjpeg', Buffer.concat(Array(30).fill(jpg)));
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${S}qr.mjpeg`] });
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'vi-VN', permissions: ['camera', 'geolocation'], geolocation: { latitude: 9.19, longitude: 105.17 } });
+  const p = await c.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(link);
+  await p.waitForSelector('#scan');
+  await p.click('#scan');
+  await p.waitForSelector('.scan video');
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: S + 'anh/cam-quet.png' });
+  await p.waitForURL('**/app/ghi/**', { timeout: 15000 });
+  await p.waitForSelector('#types button.on');
+  const viec = await p.getAttribute('#types button.on', 'data-t');
+  const ma = decodeURIComponent(new URL(p.url()).pathname.split('/').pop());
+  console.log(ma === code && !errs.length ? 'OK  ' : 'FAIL', `Quét tem thùng bằng camera: mở đúng trang ghi của ${ma}, việc chọn sẵn "${viec}", lỗi trang: ${errs.length ? errs.join(' | ') : 'không'}`);
+  await b.close();
+})().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
