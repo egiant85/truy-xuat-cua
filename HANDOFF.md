@@ -6,7 +6,7 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 
 - Từ ngày 22/12/2026 dự án nằm trong kho mã `egiant85/truy-xuat-cua` trên GitHub, nhánh `main`. Giant bảo đẩy thẳng lên nhánh mặc định, không tạo yêu cầu gộp.
 - Một bản đính chính: bản bàn giao ngày 21/12/2026 ghi "dự án không nằm trong git". Điều đó đúng vào ngày 21/12/2026 và không còn đúng nữa.
-- Kho đang ở chế độ CÔNG KHAI (kiểm ngày 22/12/2026). Trước đó Giant chọn "Lập kho mã riêng tư", nên chế độ hiển thị của kho còn chờ Giant quyết. Kiểm lại bằng lệnh: `gh api repos/egiant85/truy-xuat-cua --jq .visibility`.
+- Kho đang ở chế độ CÔNG KHAI (kiểm ngày 22/12/2026). Giant đã quyết ngày 22/12/2026: chuyển sang RIÊNG TƯ. Phiên làm việc không đổi được (yêu cầu ghi cài đặt kho bị từ chối), nên Giant tự đổi trong Settings của kho. Trước khi làm việc khác, kiểm lại bằng lệnh `gh api repos/egiant85/truy-xuat-cua --jq .visibility`; nếu vẫn là `public` thì nhắc Giant.
 - Vì kho đang công khai: tuyệt đối không ghi vào kho dữ liệu khách hàng, khóa bí mật, tệp `.env`, thư mục `data` hay `du-lieu-mau/`.
 - Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
 - Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
@@ -45,7 +45,7 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 9. Tài liệu tổng hợp Giant gửi là của một nhà cung cấp phần mềm: chỉ học cấu trúc, không nêu tên, không dùng mã hay tên mẫu của họ.
 10. Mọi dữ liệu mẫu và dữ liệu thử đều là giả định. Không lưu số CCCD. Trang công khai chỉ hiện mã hộ, xã, số kg.
 11. Tên mô hình đọc ảnh trong `src/config.js`, `README.md`, `.env.example` là cài đặt của app, giữ nguyên.
-12. Kho mã: ngày 22/12/2026 Giant chọn "Lập kho mã riêng tư", sau đó báo đã tạo kho công khai `egiant85/truy-xuat-cua` và bảo đẩy lên nhánh mặc định. Mã được đẩy lên theo lời đó; đã quét trước khi đẩy: không có khóa bí mật, thư điện tử, số điện thoại hay số căn cước thật.
+12. Kho mã: ngày 22/12/2026 Giant chọn "Lập kho mã riêng tư", sau đó báo đã tạo kho công khai `egiant85/truy-xuat-cua` và bảo đẩy lên nhánh mặc định. Mã được đẩy lên theo lời đó; đã quét trước khi đẩy: không có khóa bí mật, thư điện tử, số điện thoại hay số căn cước thật. Ngay sau đó Giant chọn chuyển kho sang riêng tư.
 
 ## Thay đổi trong đợt 21/12/2026
 
@@ -92,7 +92,7 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Số hóa quy trình công ty chủ chuỗi | Bộ quy trình, quy định, biểu mẫu | Giant gửi; Giant bảo để sau |
 | Tự cấn trừ công nợ khi bên khác trả thay | Câu trả lời có muốn hay không | Giant |
 | Xác nhận cách hiểu "công ty code/cốt" | Một câu xác nhận | Giant |
-| Chế độ hiển thị của kho mã (công khai hay riêng tư) | Giant quyết; đổi trong phần Settings của kho, mục Change visibility | Giant |
+| Chuyển kho mã sang riêng tư (Giant đã quyết ngày 22/12/2026) | Giant tự đổi trong Settings của kho, mục Change visibility; phiên làm việc không có quyền đổi | Giant |
 | Thử trên điện thoại, máy in thật | Người thật thử vài chuyến đầu | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
@@ -155,7 +155,7 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 ## Rà soát theo kỹ năng
 
 - Đạt, kiểm thử: mỗi lỗi sửa trong đợt đều có tình huống kiểm thử kèm theo; chạy lại toàn bộ sau lần sửa mã cuối.
-- Đã xử lý, lưu trữ mã: ngày 22/12/2026 dự án được đưa vào kho `egiant85/truy-xuat-cua`. Còn lại: Giant quyết kho để công khai hay riêng tư.
+- Đã xử lý, lưu trữ mã: ngày 22/12/2026 dự án được đưa vào kho `egiant85/truy-xuat-cua`. Còn lại: Giant tự chuyển kho sang riêng tư.
 - Lưu ý, công cụ thử: các tệp khởi động máy chủ thử nằm ở thư mục tạm của phiên, đã mất theo phiên; lệnh tương đương ghi ở mục "Cách chạy và thử". Đề xuất: thêm một lệnh `npm` chạy cả ba kịch bản trình duyệt.
 - Lưu ý, tiếp cận thông tin: không thử được thiết bị thật và máy in thật từ máy ảo; cần Giant thử.
 - Bàn giao: máy chủ thử đã dừng, không còn tiến trình nào của phiên chạy nền.
