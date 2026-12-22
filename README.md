@@ -77,6 +77,48 @@ Ba kịch bản thao tác như người dùng thật trên trình duyệt nằm 
 
 Lưu ý: trên `http://localhost` máy ảnh và định vị chạy được trên chính máy tính đó. Mở từ điện thoại qua địa chỉ mạng nội bộ (http://192.168...) thì trình duyệt chặn máy ảnh và định vị vì không phải https; khi đó vẫn dùng được nút Chụp ảnh mã và Gõ mã.
 
+## Bản chạy thử trong Claude
+
+Dùng để xem app chạy thế nào khi chưa thuê máy chủ. Đây là một trang riêng tư trong tài khoản Claude của chủ dự án, tên trang là "Truy xuất cua - bản chạy thử" (địa chỉ trang không ghi vào kho mã). Chỉ chủ trang mở được cho tới khi chủ trang bấm Share trên trang đó.
+
+Cách làm: cùng một bộ mã máy chủ (`src/`) và giao diện (`public/`) của app thật được đóng gói để chạy ngay trong trang, không sửa hay chép riêng dòng nào. Phần khác với app thật nằm cả trong `ban-thu-claude/`:
+
+- Cơ sở dữ liệu SQLite chạy trong bộ nhớ của trang. Sau mỗi lần ghi, cả cơ sở dữ liệu được nén lại và lưu vào kho dữ liệu của trang trên đám mây Claude; máy khác đang mở trang tự nhận bản mới. Ảnh chụp lưu vào kho tệp của trang.
+- Không có mật khẩu và đường dẫn riêng: bấm "Chọn vai" rồi chọn Công ty, một người ở khâu, hoặc Người mua. Chỉ để thử, không dùng cho dữ liệu thật.
+- App trống thì có nút "Nạp dữ liệu mẫu" (toàn dữ liệu giả). Vai Công ty có nút "Tải bản sao dữ liệu" và "Xóa hết, làm lại từ đầu".
+
+Khác app thật ở những điểm sau:
+
+- Người ngoài tổ chức Claude của chủ trang, và người chỉ được quyền xem hoặc bình luận, không ghi được; trang báo rõ và chỉ cho vào vai Người mua.
+- Ai mở được trang là chọn được mọi vai.
+- Máy ảnh: lần đầu trang hỏi quyền một lần rồi tự tải lại. Trong app Claude trên điện thoại máy ảnh có thể không dùng được; khi đó chọn ảnh có sẵn hoặc gõ mã.
+- Không lấy được vị trí của máy: app dùng tọa độ điểm đã đăng ký hoặc tọa độ trong ảnh.
+- In tem, in biểu mẫu: bấm "Tải tệp để in", mở tệp vừa tải bằng trình duyệt rồi in như thường.
+- Mã QR trên tem của bản thử mang địa chỉ giả, nên chỉ nút Quét trong app hoặc gõ mã mới đọc được; máy ảnh thường của điện thoại quét sẽ không mở ra gì.
+- Đọc chữ trên ảnh bằng AI: tắt.
+- Mỗi lần lưu gửi lại cả cơ sở dữ liệu đã nén, nên chỉ hợp với vài trăm lô. Hai máy bấm lưu cùng lúc thì máy sau chờ vài giây.
+- Ảnh do người có quyền đóng góp (không phải chủ trang hay người có quyền sửa) gửi lên có thể không lưu được vào kho tệp; khi đó trang báo ảnh chỉ còn trong lần mở này.
+
+Dựng lại gói trang (kết quả nằm trong `ban-thu-claude/trang/`, không ghi vào kho mã):
+
+```bash
+npm run thu:dung
+```
+
+Chạy 513 kiểm thử của app trên bộ máy chủ đã đóng gói để chạy trong trang:
+
+```bash
+npm run thu:kiem
+```
+
+Kịch bản 38 bước trên trình duyệt: hai máy dùng chung một kho, người chỉ xem, mất kết nối, tải lại, mở ngoài Claude (cần Playwright, không phải thư viện của dự án):
+
+```bash
+npm run thu:kich-ban
+```
+
+Sau khi sửa gì trong `src/`, `public/` hay `ban-thu-claude/` thì dựng lại rồi đưa các tệp trong `ban-thu-claude/trang/` lên trang (index.html, app.css, thu.css, may-chu.js, giao-dien.js, sql-asm.js và thư mục fonts). Trang khai báo bốn quyền: kho dữ liệu, kho tệp, máy ảnh, tải tệp.
+
 ## Chạy thật
 
 1. Thuê một máy chủ (VPS) chạy Linux hoặc dùng dịch vụ chạy ứng dụng Node.js, có ổ đĩa lưu lâu dài cho thư mục `data`.
@@ -128,15 +170,18 @@ src/xlsx.js            Excel phiếu ngày và bảng sự kiện
 src/render.js          trang công khai và trang in tem dựng sẵn (tem truy xuất, tem xuất khẩu Việt–Anh, mã theo loại cua)
 src/ocr.js             đọc chữ trên ảnh bằng Claude
 public/                giao diện điện thoại và trang quản lý (app.js, admin.js, ui.js, scan.js, queue.js, sw.js, in-tem.js, in-bieu-mau.js)
-scripts/du-lieu-thu.js tạo dữ liệu giả để xem (có giá và tiền hàng mẫu)
+src/du-lieu-thu.js     bộ dữ liệu giả (có giá và tiền hàng mẫu), dùng chung cho lệnh demo và bản chạy thử
+scripts/du-lieu-thu.js tạo dữ liệu giả để xem: gọi bộ dữ liệu ở trên
 test/                  kiểm thử tự động (app.test.js, tien.test.js, tinh-huong.test.js: 439 tình huống ở từng khâu)
 test/thao-tac-that/    kịch bản thao tác như người dùng thật, chạy bằng trình duyệt (kich-ban.cjs, kiem-soat.cjs, nhap-het.cjs, camera.cjs)
 docs/                  đặc tả, mô hình dữ liệu, căn cứ pháp lý, hướng dẫn từng khâu, đối chiếu chức năng, báo cáo thử nghiệm, bảng tình huống
 nguyen-mau/index.html  bản chạy thử cũ (chỉ để đối chiếu giao diện)
+ban-thu-claude/        bản chạy thử trong Claude: lớp thay máy chủ (may-chu/), lớp thay trình duyệt (giao-dien/), tệp dựng (dung.mjs), kiểm thử (kiem/)
 ```
 
 ## Giới hạn hiện tại
 
+- App thật chưa được đưa lên máy chủ nào. Hiện chỉ có bản chạy thử trong Claude, với các điểm khác ghi ở mục "Bản chạy thử trong Claude".
 - Chưa kết nối cổng truy xuất quốc gia: chưa có tài liệu kết nối công khai cho doanh nghiệp. App xuất tệp để doanh nghiệp tự nạp. App không tự đăng ký tài khoản hay nộp gì lên cổng nhà nước.
 - Đường dẫn riêng là chìa khóa: ai cầm đường dẫn là ghi được dưới tên người đó. Lộ thì bấm Đổi đường dẫn ở mục Người dùng.
 - Một số máy không cho dùng máy ảnh trong trình duyệt bên trong Zalo; khi đó mở đường dẫn bằng Chrome hoặc Safari.

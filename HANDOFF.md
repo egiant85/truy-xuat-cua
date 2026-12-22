@@ -1,4 +1,4 @@
-# Bàn giao: app truy xuất cua (21/12/2026, cập nhật 22/12/2026)
+# Bàn giao: app truy xuất cua (21/12/2026, cập nhật lần cuối tối 22/12/2026)
 
 Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuyện cũ) tiếp tục được ngay. Đọc tệp này trước, rồi mới đọc `CLAUDE.md`, `README.md` và `docs/`.
 
@@ -8,6 +8,9 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 - Một bản đính chính: bản bàn giao ngày 21/12/2026 ghi "dự án không nằm trong git". Điều đó đúng vào ngày 21/12/2026 và không còn đúng nữa.
 - Kho đang ở chế độ CÔNG KHAI (kiểm ngày 22/12/2026). Giant đã quyết ngày 22/12/2026: chuyển sang RIÊNG TƯ. Phiên làm việc không đổi được (yêu cầu ghi cài đặt kho bị từ chối), nên Giant tự đổi trong Settings của kho. Trước khi làm việc khác, kiểm lại bằng lệnh `gh api repos/egiant85/truy-xuat-cua --jq .visibility`; nếu vẫn là `public` thì nhắc Giant.
 - Vì kho đang công khai: tuyệt đối không ghi vào kho dữ liệu khách hàng, khóa bí mật, tệp `.env`, thư mục `data` hay `du-lieu-mau/`.
+- App thật CHƯA được đưa lên máy chủ nào. Ngày 22/12/2026 Giant bảo tạm chưa thuê máy chủ, tìm phương án khác: trước hết có một link chạy thử, dữ liệu lưu trên đám mây của Claude; sau đó làm một app thử tải về dùng không cần mạng.
+- Bước một đã làm tối 22/12/2026: "bản chạy thử trong Claude", một trang riêng tư trong tài khoản Claude của Giant, tên trang "Truy xuất cua - bản chạy thử". Địa chỉ và mã của trang cố ý KHÔNG ghi vào kho mã (kho đang công khai); phiên mới tìm trang bằng công cụ liệt kê trang của tài khoản, theo tên. Chưa ai mở trang thật: mọi kiểm tra là tại chỗ (xem mục "Đã kiểm").
+- Bước hai (app thử tải về dùng không cần mạng) CHƯA làm: đang chờ Giant chọn kiểu.
 - Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
 - Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
 
@@ -22,7 +25,9 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 - 439 tình huống thực tế tự động (22 nhóm) và ba kịch bản thao tác trên trình duyệt.
 - Tài liệu: `docs/05` hướng dẫn từng khâu, `docs/06` bảng đối chiếu chức năng, `docs/07` báo cáo thử nghiệm (có danh sách lỗi đã sửa), `docs/08` bảng 439 tình huống.
 
-ĐANG DỞ: không có việc nào làm dở. Mã nguồn ở trạng thái chạy được, kiểm thử đạt.
+- Tối 22/12/2026: bản chạy thử trong Claude (thư mục `ban-thu-claude/`), cùng bộ mã `src/` và `public/` của app thật, dữ liệu lưu trên kho dữ liệu của trang, ảnh lưu trên kho tệp của trang. Bộ dữ liệu giả tách ra `src/du-lieu-thu.js` để lệnh demo và bản thử dùng chung.
+
+ĐANG DỞ: mã nguồn ở trạng thái chạy được, kiểm thử đạt. Việc còn dở của yêu cầu ngày 22/12/2026 là bước hai: app thử tải về dùng không cần mạng (chờ Giant chọn kiểu, xem bảng "Việc bị chặn").
 
 CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 
@@ -31,6 +36,7 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 - Số hóa quy trình, hồ sơ nội bộ của công ty chủ chuỗi (Giant bảo để sau, có thể thành app riêng).
 - Tự cấn trừ công nợ khi có bên trả thay.
 - Nhãn có chữ Hán trong tài liệu tổng hợp Giant gửi: KHÔNG làm, vì `CLAUDE.md` cấm chữ Hán.
+- Đưa app thật lên máy chủ: Giant bảo tạm dừng ngày 22/12/2026.
 
 ## Quyết định đã chốt và lý do
 
@@ -46,6 +52,20 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 10. Mọi dữ liệu mẫu và dữ liệu thử đều là giả định. Không lưu số CCCD. Trang công khai chỉ hiện mã hộ, xã, số kg.
 11. Tên mô hình đọc ảnh trong `src/config.js`, `README.md`, `.env.example` là cài đặt của app, giữ nguyên.
 12. Kho mã: ngày 22/12/2026 Giant chọn "Lập kho mã riêng tư", sau đó báo đã tạo kho công khai `egiant85/truy-xuat-cua` và bảo đẩy lên nhánh mặc định. Mã được đẩy lên theo lời đó; đã quét trước khi đẩy: không có khóa bí mật, thư điện tử, số điện thoại hay số căn cước thật. Ngay sau đó Giant chọn chuyển kho sang riêng tư.
+
+13. Ngày 22/12/2026 Giant không chọn thuê máy chủ ngay. Bản chạy thử làm thành một trang trong Claude vì đó là chỗ duy nhất phiên làm việc tự tạo được link mà dữ liệu vẫn nằm trên đám mây của Claude.
+14. Bản chạy thử KHÔNG chép riêng mã: `ban-thu-claude/dung.mjs` đóng gói nguyên `src/` và `public/`, chỉ thay các lớp bên dưới (cơ sở dữ liệu, bộ định tuyến, mã hóa, tệp, địa chỉ trang, lệnh in, tải tệp). Lý do: sửa app thật thì bản thử đi theo, không lệch nhau.
+15. Bản chạy thử không có mật khẩu: bấm chọn vai. Lý do: trang chỉ người được chủ trang chia sẻ mới mở được, và mục đích là xem nhanh. Không dùng cho dữ liệu thật.
+16. Trang không khai báo quyền bỏ thanh Share của Claude: giữ thanh đó để Giant tự chia sẻ cho nhân viên. Thử khai báo quyền này bằng công cụ kiểm tra tại chỗ thì công cụ không áp dụng, nên không xác minh được và đã bỏ.
+
+## Thay đổi tối 22/12/2026 (bản chạy thử trong Claude)
+
+- Mới: `ban-thu-claude/` gồm `may-chu/` (cơ sở dữ liệu trên sql.js, bộ định tuyến thay Express, mã hóa, tệp trong bộ nhớ, `kho.js` lưu và nhận bản dữ liệu, `vao.js` các đường `/thu/...` và gửi ảnh), `giao-dien/` (địa chỉ ảo, gọi máy chủ trong trang, thanh thử, bảng chọn vai, khung xem trang công khai và trang in, tải tệp), `dung.mjs`, `kiem/` (chạy 513 kiểm thử trên gói máy chủ; môi trường Claude giả; kịch bản 38 bước).
+- Mới: `src/du-lieu-thu.js`; `scripts/du-lieu-thu.js` giờ gọi tệp này.
+- `package.json`: thêm thư viện chỉ dùng khi dựng (`esbuild`, `sql.js`, `buffer`, `fflate`, `scrypt-js`) và ba lệnh `thu:dung`, `thu:kiem`, `thu:kich-ban`. `.gitignore`: loại `ban-thu-claude/trang/` và `ban-thu-claude/kiem/ket-qua/`.
+- `README.md`: mục "Bản chạy thử trong Claude".
+
+Cách lưu dữ liệu của bản thử (cần biết trước khi sửa `kho.js`): cả cơ sở dữ liệu nén lại, cắt thành các mẩu 150.000 ký tự trong bộ `kho` (tài liệu `m-<đợt>-<số>`), tài liệu `kho/dau` ghi đợt đang dùng, `kho/khoa` là khóa ghi có hạn 5 giây. Mỗi lệnh ghi: giữ khóa, đọc `dau`, nếu máy khác đã ghi thì nạp bản đó trước, chạy lệnh, ghi mẩu rồi ghi `dau`, xóa mẩu của đợt trước. Lưu hỏng thì quay về bản đã lưu và trả lỗi 503. Trang chỉ bắt đầu sau khi kho trả lời thật (không tin bản trong bộ nhớ đệm) và không bao giờ tự ghi dữ liệu mẫu lúc mở.
 
 ## Thay đổi trong đợt 21/12/2026
 
@@ -73,6 +93,22 @@ Tệp chỉ đọc, không được sửa: `CLAUDE.md`, `docs/01`, `docs/02`, `d
 - Quét 54 tệp văn bản: không có chữ Hán, không có tên nhà cung cấp phần mềm.
 - Đã xem ảnh chụp trang "Kiểm soát" và phiếu theo dõi lô: hiển thị đúng.
 
+Kiểm tối 22/12/2026 cho bản chạy thử trong Claude (do chính phiên này chạy, sau lần sửa mã cuối):
+
+- `npm test`: 513/513 đạt (app thật, sau khi tách bộ dữ liệu giả).
+- `npm run thu:kiem`: 513/513 đạt. Đây là cùng 513 kiểm thử chạy trên gói máy chủ dùng trong trang (sql.js, bộ định tuyến thay thế, lớp mã hóa, thư viện Excel và QR bản trình duyệt).
+- `npm run thu:kich-ban`: 38/38 bước, không có lỗi trình duyệt. Gồm: mở lần đầu, nạp mẫu, chín mục của vai Công ty, trang công khai, tải tệp tem và biểu mẫu rồi mở tệp, tải Excel và tệp sao lưu, lái cân mua có ảnh, quét bằng gõ mã, máy thứ hai nhận dữ liệu, hai máy lưu cùng lúc, ghi đè có báo, mất kết nối, người chỉ xem, tải lại, mở ngoài Claude, xóa hết. Kho dữ liệu trong kịch bản là bản giả viết tay (`kiem/claude-gia.js`).
+- Kiểm tra giao diện trong khung xem của Claude dựng tại chỗ, có kho dữ liệu, kho tệp, tải tệp: vai chủ trang nạp mẫu, vào vai, đọc ghi Excel, gửi ảnh, lái lưu, tải lại trang thì vai và dữ liệu còn, ảnh lấy lại được từ kho tệp, không lỗi. Vai chỉ xem: thanh báo rõ, nút Công ty bị khóa, lệnh ghi bị từ chối với mã 403. Phông chữ của trang tải được.
+- Sau khi tạo trang thật và khai báo quyền: đọc bộ `kho` của trang một lần, kết quả trống (chưa ai mở trang).
+- Quét sáu tệp của gói trang: không có chữ Hán (chữ Hán nằm sẵn trong bảng định dạng ngày của thư viện Excel được đổi sang dạng mã khi dựng), không có địa chỉ thư, tên nhà cung cấp phần mềm, khóa bí mật.
+
+CHƯA KIỂM cho bản chạy thử:
+
+- Chưa ai mở trang thật trên claude.ai: phiên làm việc không mở được trang riêng tư của Giant. Lần mở đầu tiên của Giant là lần thử thật đầu tiên.
+- Máy ảnh thật, điện thoại thật, app Claude trên điện thoại, hộp tải tệp thật của Claude.
+- Người có quyền đóng góp (không phải chủ trang) gửi ảnh; người ngoài tổ chức.
+- Dữ liệu lớn (trên vài trăm lô) và nhiều máy ghi dồn dập.
+
 CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong đợt này"):
 
 - Điện thoại thật (iPhone, Android), trình duyệt bên trong Zalo.
@@ -80,7 +116,7 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 - Định vị thật ngoài hiện trường (đợt này dùng tọa độ giả lập).
 - Đọc chữ trên ảnh bằng AI với khóa API thật.
 - Nhiều người ghi cùng lúc với số lượng lớn; chạy lâu ngày trên máy chủ thật có https.
-- App chưa được triển khai lên máy chủ nào (tính đến 21/12/2026, theo những gì phiên này đã làm).
+- App thật chưa được triển khai lên máy chủ nào (tính đến tối 22/12/2026).
 - Căn cứ pháp lý: chỉ có những gì ghi ở `docs/04` và `CLAUDE.md`. Nội dung sửa đổi của Thông tư 07/2024/TT-BKHCN chưa kiểm; Nghị định 37/2026/NĐ-CP mới đọc qua bản tóm tắt. Không được nêu thêm kết luận pháp lý khi chưa tra bản gốc.
 
 ## Việc bị chặn và ai gỡ được
@@ -94,6 +130,10 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Xác nhận cách hiểu "công ty code/cốt" | Một câu xác nhận | Giant |
 | Chuyển kho mã sang riêng tư (Giant đã quyết ngày 22/12/2026) | Giant tự đổi trong Settings của kho, mục Change visibility; phiên làm việc không có quyền đổi | Giant |
 | Thử trên điện thoại, máy in thật | Người thật thử vài chuyến đầu | Giant |
+| Thử bản chạy thử trong Claude | Giant mở trang, nạp dữ liệu mẫu, thử vài vai, báo lại chỗ sai | Giant |
+| Cho nhân viên dùng bản chạy thử | Giant bấm Share trên trang; phiên làm việc không đổi được quyền chia sẻ | Giant |
+| App thử tải về dùng không cần mạng | Giant chọn kiểu: app cài trên máy tính từ app Claude cho máy tính; một tệp HTML chạy không cần mạng, dữ liệu nằm trong máy; hay app trên điện thoại | Giant |
+| Đưa app thật lên máy chủ | Giant quyết khi nào thuê máy chủ | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
 
@@ -113,8 +153,10 @@ npm ci && npm test
 
 Kết quả phải là 513 kiểm thử, 513 đạt. Nếu khác, dừng lại tìm nguyên nhân trước khi sửa gì.
 
-3. Nếu Giant đã gửi biểu mẫu thật: đọc mẫu, dựng thêm biểu mẫu trong `src/forms.js` và `public/in-bieu-mau.js` theo cách ba mẫu đang có, thêm tình huống vào `test/tinh-huong.test.js`, rồi tạo lại `docs/08`.
-4. Nếu Giant chưa gửi gì: hỏi Giant muốn làm việc nào trong bảng "Việc bị chặn"; không tự làm thêm.
+3. Nếu Giant báo lỗi ở bản chạy thử: sửa trong `src/`, `public/` (lỗi của app) hoặc `ban-thu-claude/` (lỗi riêng của bản thử), chạy `npm test`, `npm run thu:kiem`, `npm run thu:kich-ban`, rồi `npm run thu:dung` và đưa các tệp trong `ban-thu-claude/trang/` lên trang "Truy xuất cua - bản chạy thử" (đọc phiên bản đang chạy của trang trước, giữ nguyên bốn quyền đã khai báo: kho dữ liệu, kho tệp, máy ảnh, tải tệp). Không xóa dữ liệu trong kho của trang khi chưa hỏi Giant.
+4. Nếu Giant đã chọn kiểu app tải về dùng không cần mạng: làm bước đó. Phần lõi dùng lại được là `ban-thu-claude/may-chu/` và `giao-dien/`; chế độ "mở ngoài Claude" đã lưu dữ liệu trong máy (IndexedDB) và đã có trong kịch bản.
+5. Nếu Giant đã gửi biểu mẫu thật: đọc mẫu, dựng thêm biểu mẫu trong `src/forms.js` và `public/in-bieu-mau.js` theo cách ba mẫu đang có, thêm tình huống vào `test/tinh-huong.test.js`, rồi tạo lại `docs/08`.
+6. Nếu Giant chưa gửi gì: hỏi Giant muốn làm việc nào trong bảng "Việc bị chặn"; không tự làm thêm.
 
 ## Cách chạy và thử
 
@@ -141,6 +183,23 @@ Tạo lại bảng tình huống:
 BAO_CAO=docs/08-bang-tinh-huong.md node --disable-warning=ExperimentalWarning --test test/tinh-huong.test.js
 ```
 
+Bản chạy thử trong Claude (chi tiết ở `README.md`, mục "Bản chạy thử trong Claude"):
+
+```bash
+npm run thu:dung
+```
+
+```bash
+npm run thu:kiem
+```
+
+```bash
+npm run thu:kich-ban
+```
+
+- `thu:kich-ban` cần Playwright và ghi ảnh chụp vào `ban-thu-claude/kiem/ket-qua/`; chạy dưới 2 phút.
+- Trong trang, `window.__txcMayChu.tinhTrang()` cho biết tình trạng kho; `window.__txcKiem` (`fetch`, `mo`, `duong`) là cửa dành cho kịch bản.
+
 Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","password":"..."}`; mọi yêu cầu không phải GET cần tiêu đề `x-txc: 1`; đường dẫn API bắt đầu bằng `/api/`.
 
 ## Bẫy đã gặp
@@ -151,6 +210,12 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 - Thời điểm ghi không được trước lúc lô ra đời (cho lệch 10 phút) và không được sau hiện tại quá 1 ngày.
 - Trước khi đóng gói giao Giant hoặc ghi vào kho: quét lại chữ Hán, tên nhà cung cấp phần mềm, khóa bí mật và thông tin cá nhân; không đưa `node_modules`, `data`, `.env`, kết quả kịch bản vào tệp zip hay vào kho (tệp `.gitignore` đã loại các mục này).
 - Chỉ dừng máy chủ do chính mình khởi động, dừng theo số tiến trình.
+- Bản chạy thử, khung trang của Claude chặn: hộp hỏi của trình duyệt, lệnh in, tải tệp do trang tự khởi động, mở cửa sổ mới, vị trí của máy, đường dẫn kiểu `/app/...`. Mọi chỗ đó đã được thay trong `ban-thu-claude/giao-dien/`; thêm tính năng mới vào `public/` mà đụng các lệnh này thì phải kiểm lại bản thử.
+- Bản chạy thử: `dung.mjs` vá một dòng trong `public/scan.js` (hộp gõ mã) và dừng ngay nếu dòng đó đổi. Sửa dòng đó thì sửa cả chuỗi tìm trong `dung.mjs`.
+- Bản chạy thử: tệp in tải về phải tự chạy được, không còn đường dẫn về app; kịch bản có bước kiểm điều này.
+- Bản chạy thử: không đọc trực tiếp `window.claude.db`; chỉ dùng `await claude.use('db')`, có thể trả về rỗng (khi đó trang lưu trong máy).
+- Thư viện Excel (`exceljs`) kéo theo hai thư viện bị `npm audit` cảnh báo (`unzipper` mức cao, `uuid` mức vừa; kiểm ngày 22/12/2026). App chỉ gọi `xlsx.load` trên dữ liệu trong bộ nhớ và `writeBuffer`, không gọi phần đọc theo dòng là chỗ dùng `unzipper`. Cách sửa `npm` gợi ý là hạ `exceljs` xuống 1.7.0 (thay đổi lớn), chưa làm.
+- Viết tệp thử dùng Playwright ở ngoài thư mục dự án: dùng tệp `.cjs`, vì lệnh `import` không tìm thấy Playwright.
 
 ## Rà soát theo kỹ năng
 
@@ -158,4 +223,4 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 - Đã xử lý, lưu trữ mã: ngày 22/12/2026 dự án được đưa vào kho `egiant85/truy-xuat-cua`. Còn lại: Giant tự chuyển kho sang riêng tư.
 - Lưu ý, công cụ thử: các tệp khởi động máy chủ thử nằm ở thư mục tạm của phiên, đã mất theo phiên; lệnh tương đương ghi ở mục "Cách chạy và thử". Đề xuất: thêm một lệnh `npm` chạy cả ba kịch bản trình duyệt.
 - Lưu ý, tiếp cận thông tin: không thử được thiết bị thật và máy in thật từ máy ảo; cần Giant thử.
-- Bàn giao: máy chủ thử đã dừng, không còn tiến trình nào của phiên chạy nền.
+- Bàn giao: máy chủ thử đã dừng, không còn tiến trình nào của phiên chạy nền (kiểm lại tối 22/12/2026).

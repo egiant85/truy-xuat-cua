@@ -1,0 +1,26 @@
+/* Phần riêng của bản chạy thử trong Claude: thanh trên cùng, bảng chọn vai, khung xem trang in. */
+.thu-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff2d6;color:#5a3b00;padding:6px max(14px,3vw);font-size:14px;line-height:1.3;border-bottom:1px solid #e6cf9a}
+.thu-bar button{min-height:38px;padding:4px 12px;border-radius:10px;border:1px solid #c9a961;background:#fff;color:#4a3200;font:inherit;font-weight:600;cursor:pointer}
+.thu-bar button:disabled{opacity:.45;cursor:default}
+.thu-bar button:focus-visible,.thu-vai:focus-visible,.thu-xem-thanh button:focus-visible{outline:3px solid #1f6f8b;outline-offset:2px}
+.thu-chip{font-weight:800;letter-spacing:.03em}
+.thu-luu{margin-left:auto;text-align:right}
+.thu-luu.loi{color:#b3261e;font-weight:700}
+.thu-ds{display:grid;gap:8px;margin:10px 0 14px}
+.thu-vai{display:block;width:100%;text-align:left;min-height:58px;padding:10px 14px;border-radius:12px;border:1px solid #d6e2df;background:#f2f6f5;color:#10201d;font:inherit;cursor:pointer}
+.thu-vai.dark{background:#0f4c45;color:#fff;border-color:#0f4c45}
+.thu-vai:disabled{opacity:.5;cursor:default}
+.thu-vai b{display:block;font-size:17px}
+.thu-vai small{display:block;font-size:14px;opacity:.85}
+.thu-them{margin:6px 0}
+.thu-them summary{cursor:pointer;font-weight:600;padding:8px 0}
+.thu-xem{position:fixed;inset:0;z-index:70;background:#fff;display:flex;flex-direction:column}
+.thu-xem-thanh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#0b3631;color:#fff}
+.thu-xem-thanh b{flex:1;min-width:120px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thu-xem-thanh button{min-height:42px;padding:6px 14px;border-radius:10px;border:0;background:#fff;color:#0f4c45;font:inherit;font-weight:700;cursor:pointer}
+.thu-xem-thanh button.pri{background:#e4572e;color:#fff}
+.thu-xem-chu{margin:0;padding:8px 12px;background:#fff2d6;color:#5a3b00;font-size:14px}
+.thu-xem-than{flex:1;overflow:auto;contain:paint}
+.thu-xem-anh{display:grid;place-items:center;background:#10201d}
+.thu-xem-anh img{max-width:100%;max-height:100%;object-fit:contain}
+@media print{.thu-bar{display:none!important}}
