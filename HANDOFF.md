@@ -11,6 +11,9 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 - App thật CHƯA được đưa lên máy chủ nào. Ngày 22/12/2026 Giant bảo tạm chưa thuê máy chủ, tìm phương án khác: trước hết có một link chạy thử, dữ liệu lưu trên đám mây của Claude; sau đó làm một app thử tải về dùng không cần mạng.
 - Bước một đã làm tối 22/12/2026: "bản chạy thử trong Claude", một trang riêng tư trong tài khoản Claude của Giant, tên trang "Truy xuất cua - bản chạy thử". Địa chỉ và mã của trang cố ý KHÔNG ghi vào kho mã (kho đang công khai); phiên mới tìm trang bằng công cụ liệt kê trang của tài khoản, theo tên. Chưa ai mở trang thật: mọi kiểm tra là tại chỗ (xem mục "Đã kiểm").
 - Bước hai: ngày 25/12/2026 Giant chọn "App máy tính" (trong ba kiểu đã đưa ra). Đã làm cùng ngày: trang chạy thử cài được thành app trên máy tính từ app Claude cho máy tính, có biểu tượng riêng và nút "In ngay". Dữ liệu vẫn nằm trên đám mây của Claude, chung với link, nên app CẦN MẠNG: đây không phải app chạy không cần mạng, và điều đó đã nói rõ với Giant khi đưa ra ba kiểu. Chiều 25/12/2026 Giant báo ĐÃ CÀI ĐƯỢC app. Chưa có báo về in thẳng, cỡ cửa sổ, máy ảnh trong app (xem "CHƯA KIỂM").
+- Tối 25/12/2026 Giant yêu cầu thêm hai cách để người khác dùng thử: (1) một tệp app gửi cho mọi người tải về điện thoại chạy luôn, làm Android trước; (2) một link mở ra là dùng, không cần tải. Đã làm cả hai cùng ngày: thư mục `ban-thu-android/` (tệp `.apk`) và trang mới tên "Truy xuất cua - dùng thử" trong tài khoản Claude của Giant. Ở cả hai, dữ liệu nằm trong máy của từng người, không chung.
+- Khóa ký app Android KHÔNG có trong kho. Phiên 25/12/2026 đã tạo khóa và gửi riêng cho Giant giữ. Muốn ra bản mới thì xin lại Giant tệp khóa đó; dùng khóa khác thì người đã cài phải gỡ app và mất dữ liệu.
+- ĐỪNG để Giant chia sẻ công khai trang "bản chạy thử" (trang có dữ liệu chung): người có link và đã đăng nhập đọc được cả kho, gồm giá và tên người. Trang để chia sẻ công khai là trang "dùng thử".
 - Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
 - Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
 
@@ -64,6 +67,18 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 18. App máy tính không xin quyền nào của máy (không đọc tệp, không chạy lệnh, không phím tắt, không thông báo), nên trang không có thẻ khai quyền. Lý do: app chỉ cần cửa sổ, biểu tượng và lệnh in, đều không cần quyền.
 19. Cố ý KHÔNG đặt cỡ cửa sổ app. Lý do: theo tài liệu của Claude, lệnh đặt cỡ có thể dựng lại cửa sổ và tải lại trang; ở đây không thử được trên app thật, mà tải lại lặp thì bản thử hỏng hẳn. Muốn thêm thì thử trên app thật trước.
 20. Nút "In ngay" chỉ hiện trong cửa sổ app; "Tải tệp để in" giữ nguyên ở mọi nơi làm đường lui.
+
+21. Ngày 25/12/2026, app Android và link dùng thử giữ dữ liệu trong máy người dùng. Lý do: kho dữ liệu của trang Claude không cho người ngoài tổ chức ghi (trừ người được mời quyền sửa), và app cài từ tệp không đăng nhập được vào Claude. Muốn mọi máy chung dữ liệu thì cần máy chủ thật, Giant đang tạm hoãn.
+22. Link dùng thử là một trang RIÊNG, không khai báo quyền nào. Lý do: mở công khai trang này không lộ gì của Giant, còn trang chính có dữ liệu chung.
+23. App Android viết bằng Java thuần, không thư viện ngoài, dựng bằng công cụ của Ubuntu. Lý do: máy ảo của phiên không tải được bộ công cụ của Google. Không xin quyền vào mạng, để người cài yên tâm app không gửi gì đi.
+
+## Thay đổi tối 25/12/2026 (app Android và link dùng thử)
+
+- `ban-thu-claude/dung.mjs`: xuất thêm `trang-link/` và `trang-android/`, chỉ khác dấu `data-kieu` ở thẻ `<html>`, tiêu đề và mô tả. Bản trong Claude (`trang/`) giữ nguyên cách chạy.
+- `may-chu/kho.js`: bản `link` và `android` không hỏi kho của Claude, cất thẳng vào bộ nhớ trình duyệt; mỗi lần ghi có mã bản (`gen`) để hai thẻ cùng mở không ghi đè nhau. `may-chu/vao.js`, `may-chu/fs.js`: ảnh chụp cất vào ngăn `anh` trong máy, mở lại app vẫn xem được (trước đó chạy ngoài Claude thì tải lại trang là mất ảnh).
+- `giao-dien/gia-lap.js`: `KIEU`, cầu nối `TxcMay` của app Android, vị trí thật khi ở app Android. `giao-dien/thu.js`: lưu tệp và in qua cầu nối, lời nhắc đúng nơi chạy, hàm `__txcLui` cho nút quay lại của điện thoại.
+- `ban-thu-android/`: `ManHinh.java` (màn hình), `LuuTep.java` (thư mục Tải xuống), `TepAnh.java` (chỗ nhận ảnh từ máy ảnh), `Vien30.java` (chừa thanh hệ thống), `dung-apk.mjs` (dựng và ký).
+- `kiem/dien-thoai.cjs`: kịch bản 17 bước cho hai bản mới.
 
 ## Thay đổi ngày 25/12/2026 (app cài trên máy tính)
 
@@ -245,6 +260,9 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 - App máy tính: công cụ kiểm tra giao diện tại chỗ không có quyền này; muốn thử thì dùng cờ `__mayTinh` của `kiem/claude-gia.js`.
 - App máy tính: thêm trang in mới thì khổ giấy phải nằm trong luật `@page` của chính trang đó; `thu.js` chép luật này ra cấp trang khi mở trong app.
 - Bản chạy thử: không đọc trực tiếp `window.claude.db`; chỉ dùng `await claude.use('db')`, có thể trả về rỗng (khi đó trang lưu trong máy).
+- App Android: `dalvik-exchange` chỉ nhận mã Java 8 không có biểu thức mũi tên, nên viết lớp ẩn danh. `aapt` của Ubuntu chỉ đọc được bộ tài nguyên Android 6, nên trong `AndroidManifest.xml` và `res/` không dùng thuộc tính mới hơn; phần mã thì biên dịch với Android 15.
+- Kịch bản điện thoại: trình duyệt rút gọn của Playwright không có máy ảnh giả, phải mở bằng `channel: 'chromium'`.
+- Công cụ kiểm giao diện tại chỗ: đặt khung cao hơn khoảng 660 điểm thì cú bấm gần đáy không tới trang. Đó là giới hạn của công cụ, không phải lỗi trang.
 - Thư viện Excel (`exceljs`) kéo theo hai thư viện bị `npm audit` cảnh báo (`unzipper` mức cao, `uuid` mức vừa; kiểm ngày 22/12/2026). App chỉ gọi `xlsx.load` trên dữ liệu trong bộ nhớ và `writeBuffer`, không gọi phần đọc theo dòng là chỗ dùng `unzipper`. Cách sửa `npm` gợi ý là hạ `exceljs` xuống 1.7.0 (thay đổi lớn), chưa làm.
 - Viết tệp thử dùng Playwright ở ngoài thư mục dự án: dùng tệp `.cjs`, vì lệnh `import` không tìm thấy Playwright.
 

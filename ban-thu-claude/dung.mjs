@@ -46,7 +46,7 @@ await build({
       // Hộp hỏi của trình duyệt bị khung trang chặn: đổi sang hộp gõ mã nằm trong trang.
       b.onLoad({ filter: /public[\\/]scan\.js$/ }, (a) => ({
         loader: 'js',
-        contents: doi(fs.readFileSync(a.path, 'utf8'), "const v = window.prompt('Gõ mã in dưới QR (ví dụ TXC-261219-AB3CD):');", "const v = await window.__txcHoi('Gõ mã in dưới QR (ví dụ TXC-261219-AB3CD)');", 'public/scan.js'),
+        contents: doi(doi(fs.readFileSync(a.path, 'utf8'), "'Chưa cho phép dùng máy ảnh. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, chọn cho phép Máy ảnh, rồi mở lại. Hoặc dùng nút Chụp ảnh mã.'", '__txcLoiMayAnh', 'public/scan.js'), "const v = window.prompt('Gõ mã in dưới QR (ví dụ TXC-261219-AB3CD):');", "const v = await window.__txcHoi('Gõ mã in dưới QR (ví dụ TXC-261219-AB3CD)');", 'public/scan.js'),
       }));
     },
   }],
@@ -54,7 +54,7 @@ await build({
   define: {
     location: '__txcLoc', 'window.location': '__txcLoc', history: '__txcHist', 'window.history': '__txcHist',
     fetch: '__txcFetch', 'window.fetch': '__txcFetch', localStorage: '__txcLS', sessionStorage: '__txcSS',
-    'navigator.onLine': 'true', 'navigator.geolocation': 'undefined', 'navigator.share': 'undefined', 'navigator.canShare': 'undefined',
+    'navigator.onLine': 'true', 'navigator.geolocation': '__txcGeo', 'navigator.share': 'undefined', 'navigator.canShare': 'undefined',
     'navigator.serviceWorker': '__txcKhongSW', 'window.print': '__txcIn', 'window.open': '__txcMo',
     __TXC_PUB_CSS: JSON.stringify(doc('public/pub.css')), __TXC_APP_CSS: JSON.stringify(doc('public/app.css')),
     __TXC_IN_TEM: JSON.stringify(doc('public/in-tem.js')), __TXC_IN_BIEU_MAU: JSON.stringify(doc('public/in-bieu-mau.js')),
@@ -90,6 +90,19 @@ html = doi(html, '<body>', '<body>\n<div class="thu-bar" id="thuBar"></div>', 'a
 html = doi(html, '<p>Đang mở…</p>', '<p>Đang mở dữ liệu…</p>', 'app.html');
 html = doi(html, '</body>', '<script src="sql-asm.js"></script>\n<script src="may-chu.js"></script>\n<script src="giao-dien.js"></script>\n</body>', 'app.html');
 fs.writeFileSync(path.join(ra, 'index.html'), html);
+
+// ---------- hai bản lưu dữ liệu trong máy người dùng: link dùng thử và app Android ----------
+// Cùng một bộ mã, chỉ khác dấu data-kieu ở thẻ <html> (xem giao-dien/gia-lap.js) và phần đầu trang.
+for (const [kieu, ten] of [['link', 'Truy xuất cua - dùng thử'], ['android', 'Truy xuất cua']]) {
+  const noi = path.join(day, `trang-${kieu}`);
+  fs.rmSync(noi, { recursive: true, force: true });
+  fs.cpSync(ra, noi, { recursive: true });
+  let h = doi(html, '<html lang="vi">', `<html lang="vi" data-kieu="${kieu}">`, 'app.html');
+  h = doi(h, '<title>Truy xuất cua - bản chạy thử</title>', `<title>${ten}</title>`, 'app.html');
+  if (kieu === 'link') h = doi(h, 'để xem hành trình, in tem và biểu mẫu, theo dõi sản lượng và tiền hàng.', 'để xem hành trình, xem mẫu tem và biểu mẫu, theo dõi sản lượng và tiền hàng. Dữ liệu nằm trong máy của người mở, không gửi đi đâu.', 'app.html');
+  if (kieu === 'android') h = h.replace(/<meta name="claude:search"[^>]*>\n/, '');
+  fs.writeFileSync(path.join(noi, 'index.html'), h);
+}
 
 const kb = (t) => `${Math.round(fs.statSync(path.join(ra, t)).size / 1024)} KB`;
 console.log(`Đã đóng gói vào ${path.relative(goc, ra)}: index.html, may-chu.js ${kb('may-chu.js')}, giao-dien.js ${kb('giao-dien.js')}, sql-asm.js ${kb('sql-asm.js')}`);

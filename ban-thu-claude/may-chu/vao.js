@@ -4,7 +4,7 @@
 import express, { chay, datTepNgoai } from 'express';
 import { zipSync } from 'fflate';
 import { datSql, datBanChup, dbHienTai } from 'node:sqlite';
-import { tepTrongMay, khiGhiTep } from 'node:fs';
+import { tepTrongMay, khiGhiTep, tepThieu, napTep, xoaTepDaNap } from 'node:fs';
 import { openDb, one, all, run, insert } from '../../src/db.js';
 import { ensureAdmin, startSession, endSession, publicUser, makeLinkToken } from '../../src/auth.js';
 import { publicStages } from '../../src/stages.js';
@@ -44,11 +44,16 @@ const MA_TEP = /^[A-Za-z0-9._~-]{1,200}$/;
 let tepMoi = [];
 khiGhiTep((duong, bytes) => { tepMoi.push({ duong, bytes }); });
 let khoTepP = null;
-const khoTep = () => (khoTepP ||= (async () => { try { return globalThis.claude?.use ? await globalThis.claude.use('assets') : null; } catch { return null; } })());
+const khoTep = () => (khoTepP ||= (async () => { try { return !kho.RIENG && globalThis.claude?.use ? await globalThis.claude.use('assets') : null; } catch { return null; } })());
 async function guiAnhMoi() {
   const ds = tepMoi;
   tepMoi = [];
   if (!ds.length) return;
+  if (kho.tt.che === 'trong-may') {
+    // App Android, link dùng thử: ảnh cất ngay trong máy, cạnh cơ sở dữ liệu.
+    try { await kho.luuAnhMay(ds.map((t) => ({ ten: t.duong.split('/').pop(), bytes: t.bytes }))); } catch (e) { console.error(e); kho.baoViec('anh-tam'); }
+    return;
+  }
   const kt = await khoTep();
   let hong = !kt;
   for (const t of (kt ? ds : [])) {
@@ -66,6 +71,8 @@ datTepNgoai((duong) => {
   return d && MA_TEP.test(d.asset) ? `/_blob/${d.asset}` : null;
 });
 async function xoaAnhDaGui() {
+  xoaTepDaNap();
+  if (kho.tt.che === 'trong-may') { await kho.xoaAnhMay().catch((e) => console.error(e)); return; }
   const kt = await khoTep();
   if (!kt) return;
   for (const d of all('SELECT asset FROM thu_tep')) { try { await kt.delete(d.asset); } catch { /* tệp đã không còn */ } }
@@ -153,14 +160,22 @@ async function xuLy(vao) {
   await sanSang;
   const pt = String(vao.method || 'GET').toUpperCase();
   if (pt === 'GET' || pt === 'HEAD') {
-    const ra = await chay(app, vao);
+    tepThieu.clear();
+    let ra = await chay(app, vao);
+    // Ảnh chụp ở lần mở trước nằm trong bộ nhớ của máy: lấy ra rồi trả lời lại.
+    if (tepThieu.size && kho.tt.che === 'trong-may') {
+      const cacTen = [...tepThieu];
+      const ds = await kho.docAnhMay(cacTen).catch(() => []);
+      ds.forEach((b, i) => { if (b) napTep(cacTen[i], b); });
+      if (ds.some(Boolean)) ra = await chay(app, vao);
+    }
     if (thayDoi()) henLuu();
     return ra;
   }
   if (kho.tt.chiDoc) return loi(403, 'Bạn chỉ có quyền xem bản thử này nên không ghi được. Nhờ chủ trang cấp quyền đóng góp.');
   // Mỗi lần ghi chạy trọn vẹn rồi mới tới lần sau: nạp bản mới nhất, ghi, cất lên kho, rồi mới báo "đã lưu".
   return kho.tuanTu(async () => {
-    try { await kho.batDauGhi(); } catch { kho.ketThucGhi(); return loi(503, 'Chưa nối được kho dữ liệu của Claude. Kiểm tra mạng rồi bấm lưu lại.'); }
+    try { await kho.batDauGhi(); } catch { kho.ketThucGhi(); return loi(503, kho.tt.che === 'dam-may' ? 'Chưa nối được kho dữ liệu của Claude. Kiểm tra mạng rồi bấm lưu lại.' : 'Chưa lưu được vào máy này. Kiểm tra bộ nhớ của máy còn trống không rồi bấm lưu lại.'); }
     try {
       tepMoi = [];
       const ra = await chay(app, vao);
@@ -176,7 +191,9 @@ async function xuLy(vao) {
         moLai(kho.banChupCuoi());
         return loi(503, kho.tt.chiDoc
           ? 'Bạn chỉ có quyền xem bản thử này nên không ghi được. Nhờ chủ trang cấp quyền đóng góp.'
-          : 'Chưa lưu được lên đám mây của Claude nên lần ghi này chưa được nhận. Kiểm tra mạng rồi bấm lưu lại.');
+          : kho.tt.che === 'dam-may'
+            ? 'Chưa lưu được lên đám mây của Claude nên lần ghi này chưa được nhận. Kiểm tra mạng rồi bấm lưu lại.'
+            : 'Chưa lưu được vào máy này nên lần ghi này chưa được nhận. Kiểm tra bộ nhớ của máy còn trống không rồi bấm lưu lại.');
       }
     } finally { kho.ketThucGhi(); }
   });

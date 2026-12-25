@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App thử trên điện thoại Android: vỏ bọc bản chạy thử (ban-thu-claude/), dữ liệu nằm trong máy.
+     Không xin quyền INTERNET: app không gửi được gì ra ngoài. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.truyxuatcua.banthu">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Chỉ Android 9 trở xuống cần quyền này để ghi vào thư mục Tải xuống. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:label="@string/ten_app"
+        android:icon="@mipmap/ic_app"
+        android:theme="@style/GiaoDien"
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:supportsRtl="false">
+        <activity
+            android:name=".ManHinh"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|layoutDirection|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Chỗ để ứng dụng máy ảnh của điện thoại ghi tấm ảnh vừa chụp vào. -->
+        <provider
+            android:name=".TepAnh"
+            android:authorities="vn.truyxuatcua.banthu.anh"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

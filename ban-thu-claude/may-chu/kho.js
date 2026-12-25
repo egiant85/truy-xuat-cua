@@ -1,12 +1,14 @@
 // Nơi cất cơ sở dữ liệu của bản chạy thử.
 // Trong Claude: cất trên kho dữ liệu của trang (claude.use("db")), mọi máy mở cùng link thấy cùng dữ liệu.
-// Ngoài Claude (mở tệp trên máy): cất trong bộ nhớ của trình duyệt trên chính máy đó.
+// Ngoài Claude (app Android, link dùng thử, mở tệp trên máy): cất trong bộ nhớ của trình duyệt trên chính máy đó.
 //
 // Cách cất: chụp toàn bộ cơ sở dữ liệu SQLite, nén, đổi sang chữ, cắt thành khúc (mỗi tài liệu của kho
 // chỉ chứa được 256 KiB). Tài liệu "kho/dau" ghi bản đang dùng gồm mấy khúc. Ghi khúc trước, ghi "dau" sau,
 // nên máy khác không bao giờ đọc phải bản ghi dở.
 import { gzipSync, gunzipSync } from 'fflate';
 
+// App Android và link dùng thử luôn cất dữ liệu trong máy, không hỏi tới kho của Claude (kiểu bản ghi ở thẻ <html>).
+export const RIENG = ['android', 'link'].includes(globalThis.document?.documentElement?.dataset?.kieu);
 const KHUC = 150000; // số ký tự mỗi khúc
 const MAY = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); // tên tạm của lần mở trang này
 
@@ -124,25 +126,32 @@ export function ketThucGhi() {
 }
 
 // ---------- kho trong máy (chạy ngoài Claude) ----------
+// Ngăn "kho": khóa "db" là bản chụp cơ sở dữ liệu, khóa "gen" là mã của bản đó. Ngăn "anh": ảnh chụp, khóa là tên tệp.
+let genMay = null; // bản trong máy mà dữ liệu trong trang đang khớp
 function moIdb() {
   return new Promise((ok, no) => {
-    const r = globalThis.indexedDB.open('txc-ban-thu', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kho');
+    const r = globalThis.indexedDB.open('txc-ban-thu', 2);
+    r.onupgradeneeded = () => { for (const n of ['kho', 'anh']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);
   });
 }
-async function idb(viec, giaTri) {
+// lam(ngăn): gọi các lệnh trên ngăn đó, trả về các yêu cầu cần lấy kết quả. Chỉ xong khi máy đã ghi thật.
+async function idb(ngan, kieu, lam) {
   const d = await moIdb();
   try {
     return await new Promise((ok, no) => {
-      const s = d.transaction('kho', viec === 'doc' ? 'readonly' : 'readwrite').objectStore('kho');
-      const r = viec === 'doc' ? s.get('db') : s.put(giaTri, 'db');
-      r.onsuccess = () => ok(r.result || null);
-      r.onerror = () => no(r.error);
+      const t = d.transaction(ngan, kieu);
+      const ds = lam(t.objectStore(ngan)) || [];
+      t.oncomplete = () => ok(ds.map((r) => r.result ?? null));
+      t.onerror = t.onabort = () => no(t.error || new Error('Máy không cho lưu.'));
     });
   } finally { d.close(); }
 }
+const docMay = () => idb('kho', 'readonly', (s) => [s.get('db'), s.get('gen')]);
+export const luuAnhMay = (ds) => idb('anh', 'readwrite', (s) => { ds.forEach((x) => s.put(x.bytes, x.ten)); });
+export const docAnhMay = (cacTen) => idb('anh', 'readonly', (s) => cacTen.map((n) => s.get(n)));
+export const xoaAnhMay = () => idb('anh', 'readwrite', (s) => { s.clear(); });
 
 // ---------- mở kho lúc trang khởi động ----------
 export async function moKho(hamMoLai) {
@@ -153,7 +162,7 @@ export async function moKho(hamMoLai) {
 }
 let daMo = false; // đã nạp xong bản đầu tiên: từ đây mới xét tới bản mới của máy khác
 async function moKhoThat() {
-  const cl = globalThis.claude;
+  const cl = RIENG ? null : globalThis.claude;
   if (cl && typeof cl.use === 'function') {
     try { db = await cl.use('db'); } catch { db = null; }
     // Người chỉ có quyền xem thì không ghi được: báo trước để khỏi nhập rồi mất công.
@@ -199,7 +208,7 @@ async function moKhoThat() {
   // Không có kho của Claude: cất trong máy này.
   let bytes = null;
   let duoc = true;
-  try { bytes = await idb('doc'); } catch { duoc = false; }
+  try { [bytes, genMay] = await docMay(); } catch { duoc = false; }
   banCuoi = bytes;
   moLai(bytes);
   tt.che = duoc ? 'trong-may' : 'tam'; tt.coDuLieu = !!bytes;
@@ -209,7 +218,15 @@ async function moKhoThat() {
 // Trước một lần ghi: giữ khóa, hỏi kho bản đang dùng; máy khác đã ghi bản mới thì nạp bản đó trước,
 // để lần ghi này làm trên dữ liệu mới nhất và không ghi đè lên dữ liệu của máy khác.
 export async function batDauGhi() {
-  if (!db) return;
+  if (!db) {
+    if (tt.che !== 'trong-may') return;
+    // Cùng một máy có thể mở hai lần (hai thẻ trình duyệt): lần mở kia vừa ghi thì nạp bản đó trước, không ghi đè.
+    try {
+      const [bytes, gen] = await docMay();
+      if (gen !== genMay) { genMay = gen; banCuoi = bytes; moLai(bytes); bao('tai-lai'); }
+    } catch (e) { tt.luu = 'loi'; tt.loi = 'Chưa lưu được vào máy này.'; bao(); throw e; }
+    return;
+  }
   try {
     await giuKhoa();
     const snap = await hetGio(dauRef.get(), 12000);
@@ -230,7 +247,9 @@ export async function luu(bytes) {
     if (db) {
       await ghiBanChup(bytes);
     } else if (tt.che === 'trong-may') {
-      await idb('ghi', bytes);
+      const gen = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await idb('kho', 'readwrite', (s) => { s.put(bytes, 'db'); s.put(gen, 'gen'); });
+      genMay = gen;
     }
     banCuoi = bytes;
     tt.luu = 'da-luu'; tt.luc = new Date().toISOString(); tt.coDuLieu = true; tt.tuMayKhac = false;
@@ -239,7 +258,7 @@ export async function luu(bytes) {
     // Kho từ chối vì người này chỉ có quyền xem.
     if (e?.code === 'invalid_argument' || e?.code === 'not_granted') tt.chiDoc = true;
     tt.luu = 'loi';
-    tt.loi = e?.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy.' : 'Chưa lưu được lên đám mây của Claude.';
+    tt.loi = !db ? 'Chưa lưu được vào máy này.' : e?.code === 'quota_exceeded' ? 'Kho dữ liệu của trang đã đầy.' : 'Chưa lưu được lên đám mây của Claude.';
     bao();
     throw e;
   }

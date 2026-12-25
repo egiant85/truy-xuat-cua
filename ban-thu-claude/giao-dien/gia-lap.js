@@ -5,6 +5,19 @@
 // Tệp này KHÔNG nhập mã giao diện gốc (để không vòng tròn); phần còn lại nằm ở thu.js và móc vào qua "moc".
 const W = globalThis;
 const fetchThat = W['fetch'].bind(W);
+// Kiểu của bản đang chạy, ghi ở thẻ <html> lúc đóng gói:
+//   'claude'  trang trong Claude, dữ liệu chung trên đám mây;  'link'  trang ai có link cũng mở được, dữ liệu trong máy người mở;
+//   'android' app cài trên điện thoại Android, dữ liệu trong máy, có cầu nối TxcMay (xem ban-thu-android/) để lưu tệp và in.
+export const KIEU = document.documentElement.dataset.kieu || 'claude';
+export const mayAndroid = KIEU === 'android' ? (W.TxcMay || null) : null;
+// Vị trí của máy: khung trang của Claude không cho, app Android thì dùng được.
+export const __txcGeo = mayAndroid ? W.navigator['geolocation'] : undefined;
+// Lời nhắc khi máy ảnh bị từ chối, đúng với nơi đang chạy.
+export const __txcLoiMayAnh = {
+  claude: 'Chưa cho phép dùng máy ảnh. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, chọn cho phép Máy ảnh, rồi mở lại. Hoặc dùng nút Chụp ảnh mã.',
+  link: 'Mở bằng link dùng thử thì không quét trực tiếp được. Bấm Chụp ảnh mã rồi chụp tem, hoặc bấm Gõ mã.',
+  android: 'Chưa cho phép dùng máy ảnh. Mở Cài đặt của điện thoại, chọn Ứng dụng, Truy xuất cua, Quyền, bật Máy ảnh. Hoặc dùng nút Chụp ảnh mã.',
+}[KIEU];
 export const DIA_CHI_THU = 'https://ban-thu-chua-co-dia-chi.invalid';
 
 // Các việc thu.js đảm nhận: vẽ lại app, hiện trang máy chủ dựng, tải tệp về, báo cho người dùng.

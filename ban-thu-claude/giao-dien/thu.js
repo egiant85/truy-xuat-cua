@@ -2,7 +2,7 @@
 // xem trang máy chủ dựng (hành trình công khai, trang in) ngay trong trang, tải tệp về, tình trạng lưu.
 /* global __TXC_PUB_CSS, __TXC_APP_CSS, __TXC_IN_TEM, __TXC_IN_BIEU_MAU */
 import { S, api, toast, esc, openDialog, confirmBox, ask } from '/static/ui.js';
-import { moc, mo, goiMayChu, coTheLui, duongHienTai, __txcHist } from './gia-lap.js';
+import { moc, mo, goiMayChu, coTheLui, duongHienTai, __txcHist, KIEU, mayAndroid } from './gia-lap.js';
 import { mt, khiMayTinhDoi, caiHoacMo, inCuaSo } from './may-tinh.js';
 
 const W = globalThis;
@@ -21,10 +21,19 @@ const LOI_TAI = {
   rejected_extension: 'Loại tệp này không tải được trong Claude.',
   too_large: 'Tệp quá lớn, chưa tải được.',
 };
+// App Android: cầu nối của app ghi tệp vào thư mục Tải xuống của điện thoại.
+async function luuTepAndroid(ten, duLieu) {
+  const b = duLieu instanceof Blob ? duLieu : new Blob([duLieu]);
+  const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+  const loi = mayAndroid.luuTep(ten, String(url).split(',')[1] || '');
+  toast(loi || `Đã lưu tệp ${ten} vào thư mục Tải xuống của điện thoại.`, 7000);
+  return !loi;
+}
 async function luuTep(ten, duLieu) {
+  if (mayAndroid) return luuTepAndroid(ten, duLieu).catch(() => { toast('Chưa lưu được tệp.', 5000); return false; });
   const dl = await capTai();
   if (!dl) {
-    if (W.claude?.use) { toast('Trang này chưa được phép tải tệp về máy.'); return false; }
+    if (W.claude?.use) { toast(KIEU === 'link' ? 'Mở bằng link dùng thử thì không lưu được tệp về máy. Dùng app Android để lưu tệp và in.' : 'Trang này chưa được phép tải tệp về máy.', 7000); return false; }
     // Chạy ngoài Claude: tải theo cách thường của trình duyệt.
     const a = document.createElement('a');
     a.href = taoUrlThat(duLieu instanceof Blob ? duLieu : new Blob([duLieu]));
@@ -160,8 +169,11 @@ moc.hienTrang = (ra) => {
   const nutIn = !trangIn ? '' : inThang
     ? '<button type="button" class="pri" data-x="in">In ngay</button><button type="button" data-x="tai">Tải tệp để in</button>'
     : '<button type="button" class="pri" data-x="tai">Tải tệp để in</button>';
-  const chuIn = inThang
+  const chuIn = mayAndroid
+    ? 'Bấm In ngay để chọn máy in hoặc lưu thành tệp PDF. Tải tệp để in: lưu tệp vào điện thoại để gửi cho người khác in.'
+    : inThang
     ? 'Bấm In ngay để mở hộp in của máy. Không in được thì bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in.'
+    : KIEU === 'link' ? 'Link dùng thử chỉ xem được trang này, không in và không lưu tệp được. Muốn in thì dùng app Android.'
     : 'Bản chạy thử trong Claude không mở được hộp in. Bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in như bình thường (trong tệp có cả nút lưu ảnh tem).';
   el.innerHTML = `<div class="thu-xem-thanh"><button type="button" data-x="dong">‹ Về app</button><b></b>${nutIn}</div>
     ${trangIn ? `<p class="thu-xem-chu">${chuIn}</p>` : ''}
@@ -192,7 +204,7 @@ moc.hienTrang = (ra) => {
     if (v === 'in') {
       nut.disabled = true;
       try {
-        if (await inCuaSo()) danhDauDaIn(); // gọi ngay trong cú bấm: Claude chỉ cho in khi người dùng vừa bấm
+        if (await inCuaSo(khoGiay(css))) danhDauDaIn(); // gọi ngay trong cú bấm: Claude chỉ cho in khi người dùng vừa bấm
       } catch {
         toast('Chưa mở được hộp in của máy. Bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in.', 8000);
       } finally { nut.disabled = false; }
@@ -202,6 +214,11 @@ moc.hienTrang = (ra) => {
   xem = { el, url: ra.url, html };
   $('[data-x="dong"]', el).focus();
 };
+// Khổ giấy của trang in, đọc từ kiểu in của chính trang đó: "@page{size:100mm 100mm..." là khổ tem, còn lại là A4.
+function khoGiay(css) {
+  const m = /@page\s*\{[^}]*size:\s*([\d.]+)mm\s+([\d.]+)mm/.exec(css);
+  return m ? { rong: Number(m[1]), cao: Number(m[2]) } : null;
+}
 // Trang in thành một tệp tự chạy được: kiểu chữ và mã nút bấm nằm ngay trong tệp, bỏ các đường dẫn về app.
 function tepIn(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -266,13 +283,14 @@ khiMayTinhDoi(() => {
 
 const gio = (iso) => { const d = new Date(Date.parse(iso) + 7 * 3600e3); return Number.isFinite(d.getTime()) ? d.toISOString().slice(11, 16) : ''; };
 function chuLuu(tt) {
+  if (tt.che === 'dang-mo' && KIEU !== 'claude') return 'Đang mở dữ liệu trong máy…';
   if (tt.che === 'dang-mo') return tt.cham ? 'Chưa nối được dữ liệu trên đám mây của Claude, vẫn đang thử…' : 'Đang mở dữ liệu trên đám mây của Claude…';
   if (tt.chiDoc) return 'Bạn chỉ có quyền xem: không ghi được';
   if (tt.luu === 'dang-luu') return 'Đang lưu…';
   if (tt.luu === 'loi') return tt.loi || 'Chưa lưu được';
   if (tt.che === 'dam-may' && tt.tuMayKhac && tt.luc) return `Đã nhận dữ liệu mới từ máy khác lúc ${gio(tt.luc)}`;
   if (tt.che === 'dam-may') return tt.luc ? `Đã lưu trên đám mây Claude lúc ${gio(tt.luc)}` : 'Dữ liệu lưu trên đám mây Claude';
-  if (tt.che === 'trong-may') return 'Dữ liệu chỉ lưu trong máy này';
+  if (tt.che === 'trong-may') return tt.luc ? `Đã lưu trong máy này lúc ${gio(tt.luc)}` : 'Dữ liệu chỉ lưu trong máy này';
   return 'Không lưu được: đóng trang là mất dữ liệu';
 }
 let ttCuoi = null;
@@ -313,9 +331,11 @@ async function chonVai() {
   try { tt = await thu('/tinh-trang'); } catch (e) { toast(e.message); return; }
   dangChon = true;
   const chiXem = !!ttCuoi?.chiDoc;
+  const trongMay = KIEU !== 'claude';
   const loai = (u) => (u.kind === 'farmer' ? `Hộ nuôi${u.maHo ? ` ${u.maHo}` : ''}` : u.kind === 'helper' ? 'Người ghi giúp hộ nuôi' : u.khau);
   const d = openDialog(`<h3 style="margin-top:0">Chọn vai để thử</h3>
     <p class="note">Bản chạy thử không cần mật khẩu: bấm một vai là vào. Ở app thật, công ty đăng nhập bằng mật khẩu, mỗi người ở khâu có đường dẫn riêng.</p>
+    ${trongMay ? '<p class="note"><b>Dữ liệu nằm trong máy này.</b> Người khác mở app trên máy của họ có dữ liệu riêng, hai bên không thấy của nhau. Muốn thử cả chuỗi thì đổi vai ngay trên máy này.</p>' : ''}
     <div class="thu-ds">
       ${chiXem ? '<p class="errmsg">Bạn chỉ có quyền xem trang này nên chỉ vào được vai Người mua. Muốn nhập thử, nhờ chủ trang cấp quyền đóng góp.</p>' : ''}
       <button type="button" class="thu-vai dark" data-vai="admin"${chiXem ? ' disabled' : ''}><b>Công ty</b><small>Tạo người và điểm, kiểm soát sản lượng, tiền hàng, in tem</small></button>
@@ -324,10 +344,10 @@ async function chonVai() {
     </div>
     ${tt.coLo || chiXem ? '' : `<div class="card"><b>App đang trống.</b><p class="note">Muốn xem ngay cả chuỗi thì nạp dữ liệu mẫu (toàn dữ liệu giả): mỗi khâu một người, vài hộ, một phiếu ngày, giá thử. Muốn tự nhập từ đầu thì vào vai Công ty.</p><div class="acts"><button type="button" class="pri" data-viec="mau">Nạp dữ liệu mẫu</button></div></div>`}
     <details class="thu-them"><summary>Dữ liệu của bản thử</summary>
-      <p class="note">${esc(chuLuu(ttCuoi || { che: 'dang-mo' }))}. Mọi máy mở cùng trang này thấy cùng dữ liệu. Hai việc dưới đây cần vào vai Công ty trước.</p>
+      <p class="note">${esc(chuLuu(ttCuoi || { che: 'dang-mo' }))}. ${ttCuoi?.che === 'dam-may' ? 'Mọi máy mở cùng trang này thấy cùng dữ liệu.' : trongMay ? 'Gỡ app hoặc xóa dữ liệu trình duyệt là mất dữ liệu thử.' : ''} Hai việc dưới đây cần vào vai Công ty trước.</p>
       <div class="acts"><button type="button" class="sm" data-viec="sao">Tải bản sao dữ liệu</button><button type="button" class="sm" data-viec="xoa">Xóa hết, làm lại từ đầu</button></div>
     </details>
-    <details class="thu-them"><summary>App trên máy tính</summary><div id="thuMayTinh">${khoiMayTinh()}</div></details>
+    ${trongMay ? '' : `<details class="thu-them"><summary>App trên máy tính</summary><div id="thuMayTinh">${khoiMayTinh()}</div></details>`}
     <p class="errmsg" id="thuLoi" hidden></p>
     <div class="acts" style="margin-top:12px"><button type="button" data-close>Đóng</button></div>`);
   d.closed.then(() => { dangChon = false; });
@@ -363,7 +383,7 @@ async function chonVai() {
       if (nut.dataset.viec === 'xoa') {
         if (S.me?.user?.kind !== 'admin') { baoLoi('Vào vai Công ty rồi mới xóa được.'); return; }
         d.close('');
-        if (!(await confirmBox('Xóa toàn bộ dữ liệu của bản thử, trên mọi máy? Không khôi phục được.', 'Xóa hết'))) return;
+        if (!(await confirmBox(`Xóa toàn bộ dữ liệu của bản thử${trongMay ? ' trong máy này' : ', trên mọi máy'}? Không khôi phục được.`, 'Xóa hết'))) return;
         await thu('/xoa-het', {});
         await thu('/ra', {}).catch(() => {});
         await mo('/app');
@@ -374,6 +394,18 @@ async function chonVai() {
   });
 }
 
+// Nút quay lại của điện thoại (app Android gọi): đóng thứ đang mở trên cùng, rồi lùi màn hình.
+// Trả về false khi không còn gì để lùi, lúc đó app thu nhỏ như mọi app khác.
+W.__txcLui = () => {
+  const hop = [...document.querySelectorAll('dialog[open]')].pop();
+  if (hop) { hop.close(''); return true; }
+  const quet = document.querySelector('.scan [data-a="close"]');
+  if (quet) { quet.click(); return true; }
+  if (xem) { moc.dongTrang(); veThanh(); return true; }
+  if (coTheLui()) { __txcHist.back(); return true; }
+  return false;
+};
+
 // Cửa để kịch bản thử tự động (kiem/kich-ban.cjs) gọi máy chủ trong trang và mở màn hình.
 W.__txcKiem = { fetch: (u, o) => fetch(u, o), mo, duong: duongHienTai };
 
@@ -381,7 +413,7 @@ W.__txcKiem = { fetch: (u, o) => fetch(u, o), mo, duong: duongHienTai };
 W.__txcMayChu.khiDoi((tt, viec) => {
   ttCuoi = tt;
   veThanh();
-  if (viec === 'anh-tam') toast('Ảnh chưa gửi được lên đám mây của Claude: chỉ giữ trong lần mở trang này.', 7000);
+  if (viec === 'anh-tam') toast(tt.che === 'dam-may' ? 'Ảnh chưa gửi được lên đám mây của Claude: chỉ giữ trong lần mở trang này.' : 'Ảnh chưa lưu được vào máy: chỉ giữ trong lần mở này.', 7000);
   if (viec === 'bi-de') toast('Máy khác vừa ghi cùng lúc và đã ghi đè lên lần ghi gần nhất của máy này. Xem lại, thiếu thì nhập lại.', 12000);
   if ((viec === 'tai-lai' || viec === 'bi-de') && S.me) {
     // Chỉ vẽ lại khi đang xem danh sách. Đang nhập dở thì giữ nguyên màn hình, không làm mất chữ đang gõ.

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ten_app">Truy xuất cua</string>
+    <color name="nen_bieu_tuong">#e4572e</color>
+    <color name="nen_dau_trang">#fff2d6</color>
+    <style name="GiaoDien" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/nen_dau_trang</item>
+        <item name="android:colorPrimary">#0f4c45</item>
+        <item name="android:colorPrimaryDark">#0b3631</item>
+        <item name="android:colorAccent">#e4572e</item>
+        <item name="android:statusBarColor">@color/nen_dau_trang</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -14,7 +14,9 @@
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "thu:dung": "node ban-thu-claude/dung.mjs",
     "thu:kiem": "node ban-thu-claude/kiem/chay.mjs",
-    "thu:kich-ban": "node ban-thu-claude/kiem/kich-ban.cjs"
+    "thu:kich-ban": "node ban-thu-claude/kiem/kich-ban.cjs",
+    "thu:dien-thoai": "node ban-thu-claude/kiem/dien-thoai.cjs",
+    "apk": "node ban-thu-android/dung-apk.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",

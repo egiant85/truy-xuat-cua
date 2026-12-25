@@ -125,7 +125,42 @@ Kịch bản 45 bước trên trình duyệt: hai máy dùng chung một kho, ng
 npm run thu:kich-ban
 ```
 
+Kịch bản 17 bước cho app Android và link dùng thử (mục dưới), chạy khoảng nửa phút:
+
+```bash
+npm run thu:dien-thoai
+```
+
 Sau khi sửa gì trong `src/`, `public/` hay `ban-thu-claude/` thì dựng lại rồi đưa các tệp trong `ban-thu-claude/trang/` lên trang (index.html, app.css, thu.css, may-chu.js, giao-dien.js, sql-asm.js và thư mục fonts). Trang khai báo năm quyền: kho dữ liệu, kho tệp, máy ảnh, tải tệp, app máy tính. Thêm quyền mới thì khai báo quyền trước, rồi mới đưa mã dùng quyền đó lên.
+
+## App Android và link dùng thử
+
+Làm ngày 25/12/2026 để gửi cho người khác thử. Cả hai dùng cùng bộ mã với bản chạy thử trong Claude; khác ở chỗ **dữ liệu nằm trong máy của người dùng**, không lên đám mây nào. Hai người dùng hai máy thì có hai bộ dữ liệu riêng, không thấy của nhau. Muốn nhiều máy chung một dữ liệu thì phải đưa app thật lên máy chủ (mục "Chạy thật"), hoặc dùng trang "bản chạy thử" và mời từng người.
+
+| | App Android | Link dùng thử |
+|---|---|---|
+| Cách dùng | Gửi tệp `.apk`, bấm tệp để cài, mở như app thường, không cần mạng | Mở link trong trình duyệt, không cài gì |
+| Quét mã bằng máy ảnh | Quét trực tiếp | Chụp ảnh mã hoặc gõ mã |
+| Vị trí của máy | Có, sau khi cho phép | Không |
+| Lưu Excel, tệp in | Vào thư mục Tải xuống | Không |
+| In tem, biểu mẫu | Hộp in của Android (máy in hoặc lưu PDF) | Chỉ xem |
+| Mất dữ liệu khi | Gỡ app, xóa dữ liệu app | Xóa dữ liệu trình duyệt, đổi máy |
+
+Máy nào cài được app: Android 7.0 trở lên, Android System WebView bản 92 trở lên (cũ hơn thì app báo cách cập nhật). App không xin quyền vào mạng. iPhone không cài được tệp `.apk`, dùng link.
+
+Mã phần vỏ Android nằm trong `ban-thu-android/`: một màn hình mở trang nằm sẵn trong app, máy ảnh, vị trí, chọn tệp, lưu tệp, in, nút quay lại. Không dùng thư viện ngoài. Kiểu bản (`claude`, `link`, `android`) ghi ở thẻ `<html data-kieu>` lúc đóng gói; `npm run thu:dung` xuất ra ba thư mục `trang/`, `trang-link/`, `trang-android/`.
+
+Dựng tệp cài trên Ubuntu (cài công cụ một lần, rồi chạy lệnh dựng):
+
+```bash
+apt-get install aapt apksigner zipalign dalvik-exchange libandroid-23-java android-sdk-platform-23
+```
+
+```bash
+TXC_KHOA=/duong/dan/truy-xuat-cua.jks TXC_KHOA_MK='mat-khau' npm run apk
+```
+
+Khóa ký không nằm trong kho mã; chủ dự án giữ. Bản mới phải ký bằng đúng khóa cũ và tăng số `PHIEN_BAN` trong `ban-thu-android/dung-apk.mjs`, nếu không điện thoại không cho cài đè, phải gỡ bản cũ và mất dữ liệu trong app.
 
 ## Chạy thật
 
