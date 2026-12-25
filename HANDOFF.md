@@ -79,6 +79,7 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 - `giao-dien/gia-lap.js`: `KIEU`, cầu nối `TxcMay` của app Android, vị trí thật khi ở app Android. `giao-dien/thu.js`: lưu tệp và in qua cầu nối, lời nhắc đúng nơi chạy, hàm `__txcLui` cho nút quay lại của điện thoại.
 - `ban-thu-android/`: `ManHinh.java` (màn hình), `LuuTep.java` (thư mục Tải xuống), `TepAnh.java` (chỗ nhận ảnh từ máy ảnh), `Vien30.java` (chừa thanh hệ thống), `dung-apk.mjs` (dựng và ký).
 - `kiem/dien-thoai.cjs`: kịch bản 17 bước cho hai bản mới.
+- Sửa thêm sau khi thử: mỗi lần lưu vào bộ nhớ trình duyệt đều chờ máy ghi hẳn xuống (`durability: 'strict'`), phòng hết pin; app Android tự mở lại khi phần vẽ trang bị tắt, nhưng tắt 3 lần trong 2 phút thì dừng và báo cách xử lý.
 
 ## Thay đổi ngày 25/12/2026 (app cài trên máy tính)
 
@@ -123,6 +124,15 @@ Tệp chỉ đọc, không được sửa: `CLAUDE.md`, `docs/01`, `docs/02`, `d
 - `npm run demo` trên thư mục dữ liệu trống: chạy được.
 - Quét 54 tệp văn bản: không có chữ Hán, không có tên nhà cung cấp phần mềm.
 - Đã xem ảnh chụp trang "Kiểm soát" và phiếu theo dõi lô: hiển thị đúng.
+
+Kiểm tối 25/12/2026 cho app Android và link dùng thử (do chính phiên này chạy, sau lần sửa mã cuối):
+
+- `npm test` 513/513, `npm run thu:kiem` 513/513, `npm run thu:kich-ban` 45/45, `npm run thu:dien-thoai` 17/17, không có lỗi trình duyệt.
+- Tệp `.apk`: chữ ký hợp lệ (kiểu v2 và v3). Cài được và mở được màn hình app trên điện thoại Android 15 ảo của Google (bản dựng trước lần sửa cuối).
+- CHƯA THẤY GIAO DIỆN APP CHẠY trên Android: máy ảo của phiên không có tăng tốc phần cứng, phần vẽ trang của Android (WebView 124) bị tắt đột ngột (SIGTRAP) ở cả hai lần có xem nhật ký, chưa lần nào đọc được nội dung trang. Chưa xác định được nguyên nhân là máy ảo hay app. Máy ảo Android 14 rút gọn thì không khởi động xong.
+- Để giảm nghi ngờ về phía app: gói trang của app Android chạy đúng trên lõi Chromium 92 (thấp nhất app nhận) và 123 bản máy tính, gồm mở trang, nạp dữ liệu mẫu, tắt đột ngột 9 lần rồi mở lại, dữ liệu còn nguyên (vai đang chọn có thể phải chọn lại).
+- App không xin quyền vào mạng vẫn mở được trang nằm sẵn: đã đối chiếu mã nguồn WebView các bản 92, 124, 140 (yêu cầu được app trả lời trước khi xét chặn mạng). Chưa thấy tận mắt trên máy.
+- CHƯA KIỂM trên máy thật: máy ảnh, quét mã, vị trí, lưu tệp, in, nút quay lại của vỏ Android; mở link bằng tài khoản người ngoài sau khi chia sẻ; iPhone.
 
 Kiểm tối 22/12/2026 cho bản chạy thử trong Claude (do chính phiên này chạy, sau lần sửa mã cuối):
 
@@ -176,6 +186,9 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Thử bản chạy thử trong Claude | Giant nạp dữ liệu mẫu, thử vài vai, mở link trên điện thoại xem dữ liệu có sang không, báo lại chỗ sai | Giant |
 | Cho nhân viên dùng bản chạy thử | Giant bấm Share trên trang; phiên làm việc không đổi được quyền chia sẻ | Giant |
 | Thử app máy tính (đã cài được ngày 25/12/2026) | Giant thử "In ngay" một tem và một biểu mẫu, xem cỡ cửa sổ và biểu tượng, báo lại chỗ sai | Giant |
+| Thử tệp `.apk` trên MỘT điện thoại Android thật trước khi gửi rộng | Giant cài, mở, nạp dữ liệu mẫu, quét một mã; báo lại nếu trắng màn hình hoặc tự tắt | Giant |
+| Mở link dùng thử cho mọi người | Giant bấm Share trên trang "Truy xuất cua - dùng thử", chọn ai có link cũng xem được | Giant |
+| Giữ khóa ký app Android | Giant cất tệp zip khóa đã gửi riêng ngày 25/12/2026 | Giant |
 | Đưa app thật lên máy chủ | Giant quyết khi nào thuê máy chủ | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
@@ -260,6 +273,7 @@ Gọi API bằng tay: đăng nhập `POST /api/login` với `{"login":"admin","p
 - App máy tính: công cụ kiểm tra giao diện tại chỗ không có quyền này; muốn thử thì dùng cờ `__mayTinh` của `kiem/claude-gia.js`.
 - App máy tính: thêm trang in mới thì khổ giấy phải nằm trong luật `@page` của chính trang đó; `thu.js` chép luật này ra cấp trang khi mở trong app.
 - Bản chạy thử: không đọc trực tiếp `window.claude.db`; chỉ dùng `await claude.use('db')`, có thể trả về rỗng (khi đó trang lưu trong máy).
+- Máy Android ảo trong phiên làm việc: không có `/dev/kvm`, khởi động mất hơn 50 phút, phần vẽ trang sập. Đừng tốn thời gian thử lại trên máy ảo loại này; nhờ thử trên điện thoại thật.
 - App Android: `dalvik-exchange` chỉ nhận mã Java 8 không có biểu thức mũi tên, nên viết lớp ẩn danh. `aapt` của Ubuntu chỉ đọc được bộ tài nguyên Android 6, nên trong `AndroidManifest.xml` và `res/` không dùng thuộc tính mới hơn; phần mã thì biên dịch với Android 15.
 - Kịch bản điện thoại: trình duyệt rút gọn của Playwright không có máy ảnh giả, phải mở bằng `channel: 'chromium'`.
 - Công cụ kiểm giao diện tại chỗ: đặt khung cao hơn khoảng 660 điểm thì cú bấm gần đáy không tới trang. Đó là giới hạn của công cụ, không phải lỗi trang.

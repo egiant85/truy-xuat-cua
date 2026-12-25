@@ -10,6 +10,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
@@ -64,6 +65,8 @@ public class ManHinh extends Activity {
     private PermissionRequest choMayAnh;     // trang đang chờ quyền máy ảnh để quét mã
     private GeolocationPermissions.Callback choViTri;
     private String nguonViTri;
+    private static long sapDau;              // lúc phần vẽ trang bị tắt lần đầu trong đợt này
+    private static int soLanSap;
     private boolean dangIn;                  // hộp in đang mở: trang phải còn hoạt động để vẽ bản in
 
     @Override protected void onCreate(Bundle b) {
@@ -177,7 +180,14 @@ public class ManHinh extends Activity {
             ((ViewGroup) v.getParent()).removeView(v);
             v.destroy();
             web = null;
-            recreate();
+            long luc = SystemClock.elapsedRealtime();
+            if (soLanSap == 0 || luc - sapDau > 120000) { sapDau = luc; soLanSap = 0; }
+            if (++soLanSap < 3) { recreate(); return true; }
+            soLanSap = 0; // tắt 3 lần trong 2 phút: dừng lại và báo, không tự mở mãi
+            LinearLayout khung = new LinearLayout(ManHinh.this);
+            khung.setOrientation(LinearLayout.VERTICAL);
+            khung.setBackgroundColor(Color.WHITE);
+            baoCapNhat(khung, "App bị điện thoại tắt nhiều lần liên tiếp. Dữ liệu đã lưu vẫn còn. Đóng bớt ứng dụng khác, cập nhật Android System WebView trong CH Play, rồi mở lại app.");
             return true;
         }
     }

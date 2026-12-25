@@ -141,7 +141,7 @@ async function idb(ngan, kieu, lam) {
   const d = await moIdb();
   try {
     return await new Promise((ok, no) => {
-      const t = d.transaction(ngan, kieu);
+      const t = d.transaction(ngan, kieu, { durability: 'strict' }); // ghi hẳn xuống bộ nhớ máy rồi mới báo xong, phòng hết pin
       const ds = lam(t.objectStore(ngan)) || [];
       t.oncomplete = () => ok(ds.map((r) => r.result ?? null));
       t.onerror = t.onabort = () => no(t.error || new Error('Máy không cho lưu.'));
