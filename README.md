@@ -105,7 +105,7 @@ App cài trên máy tính (làm ngày 25/12/2026):
 - Dữ liệu của app vẫn là kho dữ liệu của trang trên đám mây Claude, chung với link: nhập ở app thì mở link cũng thấy và ngược lại. Vì vậy app cần có mạng; đây không phải app chạy không cần mạng.
 - Trong cửa sổ app: trang tem và biểu mẫu có nút "In ngay" (tem ra đúng khổ tem, mỗi tem một trang; biểu mẫu ra khổ A4), nút In ở sổ Kiểm soát in thẳng màn hình đang xem. Hộp in không mở được thì vẫn dùng "Tải tệp để in".
 - Phần mã nằm ở `ban-thu-claude/giao-dien/may-tinh.js` (nút cài, nút mở app, biểu tượng, lệnh in) và kiểu in trong `thu.css`. App không xin thêm quyền nào của máy (không đọc tệp, không chạy lệnh). Cố ý không đặt cỡ cửa sổ, vì lệnh đó có thể làm trang tải lại mà chưa thử được trên app thật.
-- Chưa ai cài app thật. Phần cài, biểu tượng và in thẳng mới được thử bằng môi trường Claude giả trong kịch bản (bản in xuất ra PDF để đo khổ giấy và số trang).
+- Chủ dự án báo đã cài được app ngày 25/12/2026. Biểu tượng và in thẳng mới được thử bằng môi trường Claude giả trong kịch bản (bản in xuất ra PDF để đo khổ giấy và số trang); chưa có kết quả in trên app thật.
 
 Dựng lại gói trang (kết quả nằm trong `ban-thu-claude/trang/`, không ghi vào kho mã):
 

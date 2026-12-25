@@ -10,7 +10,7 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 - Vì kho đang công khai: tuyệt đối không ghi vào kho dữ liệu khách hàng, khóa bí mật, tệp `.env`, thư mục `data` hay `du-lieu-mau/`.
 - App thật CHƯA được đưa lên máy chủ nào. Ngày 22/12/2026 Giant bảo tạm chưa thuê máy chủ, tìm phương án khác: trước hết có một link chạy thử, dữ liệu lưu trên đám mây của Claude; sau đó làm một app thử tải về dùng không cần mạng.
 - Bước một đã làm tối 22/12/2026: "bản chạy thử trong Claude", một trang riêng tư trong tài khoản Claude của Giant, tên trang "Truy xuất cua - bản chạy thử". Địa chỉ và mã của trang cố ý KHÔNG ghi vào kho mã (kho đang công khai); phiên mới tìm trang bằng công cụ liệt kê trang của tài khoản, theo tên. Chưa ai mở trang thật: mọi kiểm tra là tại chỗ (xem mục "Đã kiểm").
-- Bước hai: ngày 25/12/2026 Giant chọn "App máy tính" (trong ba kiểu đã đưa ra). Đã làm cùng ngày: trang chạy thử cài được thành app trên máy tính từ app Claude cho máy tính, có biểu tượng riêng và nút "In ngay". Dữ liệu vẫn nằm trên đám mây của Claude, chung với link, nên app CẦN MẠNG: đây không phải app chạy không cần mạng, và điều đó đã nói rõ với Giant khi đưa ra ba kiểu. Chưa ai cài app thật (xem "CHƯA KIỂM").
+- Bước hai: ngày 25/12/2026 Giant chọn "App máy tính" (trong ba kiểu đã đưa ra). Đã làm cùng ngày: trang chạy thử cài được thành app trên máy tính từ app Claude cho máy tính, có biểu tượng riêng và nút "In ngay". Dữ liệu vẫn nằm trên đám mây của Claude, chung với link, nên app CẦN MẠNG: đây không phải app chạy không cần mạng, và điều đó đã nói rõ với Giant khi đưa ra ba kiểu. Chiều 25/12/2026 Giant báo ĐÃ CÀI ĐƯỢC app. Chưa có báo về in thẳng, cỡ cửa sổ, máy ảnh trong app (xem "CHƯA KIỂM").
 - Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
 - Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
 
@@ -29,7 +29,7 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 
 - Ngày 25/12/2026: bản chạy thử cài được thành app trên máy tính (`ban-thu-claude/giao-dien/may-tinh.js`), trang đã được cập nhật và khai báo thêm quyền app máy tính.
 
-ĐANG DỞ: không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, trang chạy thử đã cập nhật ngày 25/12/2026. Việc tiếp theo là của Giant: mở trang, cài app, thử và báo lại (xem bảng "Việc bị chặn").
+ĐANG DỞ: không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, trang chạy thử đã cập nhật ngày 25/12/2026, Giant đã cài được app máy tính. Việc tiếp theo là của Giant: thử các vai, thử "In ngay", báo lại chỗ sai (xem bảng "Việc bị chặn").
 
 CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 
@@ -126,12 +126,13 @@ Kiểm ngày 25/12/2026 cho phần app máy tính (do chính phiên này chạy,
 - Kiểm tra giao diện trong khung xem của Claude dựng tại chỗ với gói mới, vai chủ trang: chạy lại đủ chuỗi của ngày 22/12/2026, không lỗi; ở đó không có app máy tính nên nút cài ẩn, bảng chọn vai hiện hướng dẫn, trang tem chỉ có "Tải tệp để in".
 - Quét sáu tệp của gói trang: không có chữ Hán, tên nhà cung cấp phần mềm, khóa bí mật. Hai địa chỉ thư tìm thấy trong `may-chu.js` là địa chỉ công khai của tác giả một thư viện mã hóa nằm sẵn trong thư viện, không phải của dự án.
 - Đọc lại bộ `kho` của trang ngày 25/12/2026 trước khi cập nhật: vẫn trống.
+- Sau khi Giant báo đã cài được app (chiều 25/12/2026): đọc lại bộ `kho`, có 2 tài liệu là `dau` và một mẩu dữ liệu. `dau` ghi lần lưu lúc 17:01 ngày 25/12/2026 (giờ Việt Nam), cơ sở dữ liệu 196.608 byte, chưa có đợt lưu nào trước đó. Nghĩa là trang thật đã mở và đã lưu được lên đám mây của Claude ít nhất một lần. Chỉ đọc thông tin tóm tắt, không đọc nội dung dữ liệu.
 
 CHƯA KIỂM cho bản chạy thử:
 
-- App máy tính thật: chưa ai cài. Công cụ kiểm tra tại chỗ không có phần app máy tính, nên lệnh cài, lệnh mở app, biểu tượng và hộp in của máy mới chỉ chạy với bản giả viết tay theo tài liệu của Claude. Lần cài đầu của Giant là lần thử thật đầu tiên. Chưa biết: cỡ cửa sổ mặc định, bản in thật có đúng khổ tem không, máy ảnh và tải tệp trong cửa sổ app.
+- App máy tính thật: Giant báo đã cài được (25/12/2026), đó là điều duy nhất đã biết từ app thật. Công cụ kiểm tra tại chỗ không có phần app máy tính, nên biểu tượng, lệnh mở app và hộp in của máy mới chỉ chạy với bản giả viết tay theo tài liệu của Claude. Chưa biết: biểu tượng có hiện đúng không, cỡ cửa sổ mặc định, bản in thật có đúng khổ tem không, máy ảnh và tải tệp trong cửa sổ app.
 
-- Chưa ai mở trang thật trên claude.ai: phiên làm việc không mở được trang riêng tư của Giant. Lần mở đầu tiên của Giant là lần thử thật đầu tiên.
+- Trang thật trên claude.ai: phiên làm việc không mở được trang riêng tư của Giant. Bằng chứng duy nhất là bộ `kho` có một lần lưu ngày 25/12/2026 (xem trên). Chưa có báo của Giant về từng màn hình.
 - Máy ảnh thật, điện thoại thật, app Claude trên điện thoại, hộp tải tệp thật của Claude.
 - Người có quyền đóng góp (không phải chủ trang) gửi ảnh; người ngoài tổ chức.
 - Dữ liệu lớn (trên vài trăm lô) và nhiều máy ghi dồn dập.
@@ -157,9 +158,9 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Xác nhận cách hiểu "công ty code/cốt" | Một câu xác nhận | Giant |
 | Chuyển kho mã sang riêng tư (Giant đã quyết ngày 22/12/2026) | Giant tự đổi trong Settings của kho, mục Change visibility; phiên làm việc không có quyền đổi | Giant |
 | Thử trên điện thoại, máy in thật | Người thật thử vài chuyến đầu | Giant |
-| Thử bản chạy thử trong Claude | Giant mở trang, nạp dữ liệu mẫu, thử vài vai, báo lại chỗ sai | Giant |
+| Thử bản chạy thử trong Claude | Giant nạp dữ liệu mẫu, thử vài vai, mở link trên điện thoại xem dữ liệu có sang không, báo lại chỗ sai | Giant |
 | Cho nhân viên dùng bản chạy thử | Giant bấm Share trên trang; phiên làm việc không đổi được quyền chia sẻ | Giant |
-| Cài và thử app máy tính | Giant mở trang trong app Claude cho máy tính, bấm "Cài app máy tính" (hoặc menu của trang, mục Install as app), mở app, thử "In ngay" một tem và một biểu mẫu, báo lại chỗ sai | Giant |
+| Thử app máy tính (đã cài được ngày 25/12/2026) | Giant thử "In ngay" một tem và một biểu mẫu, xem cỡ cửa sổ và biểu tượng, báo lại chỗ sai | Giant |
 | Đưa app thật lên máy chủ | Giant quyết khi nào thuê máy chủ | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
