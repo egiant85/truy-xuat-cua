@@ -18,6 +18,9 @@ const khoa = new Map();     // đường dẫn → { holder, het }
 const tep = new Map();      // mã tệp → { loai, b }
 const tai = [];             // tệp các máy đã tải về: { may, ten, b }
 const cacTrang = new Set();
+const banIn = [];           // bản in các máy in thẳng trong app máy tính: { may, pdf }
+const bieuTuong = new Map(); // tên máy → biểu tượng app đã đặt (ảnh PNG dạng data:)
+const daCai = [], daMoApp = [];
 let soTep = 0;
 async function kg(may, viec, a, b) {
   if (viec === 'get') return kho.has(a) ? kho.get(a) : null;
@@ -36,6 +39,11 @@ async function kg(may, viec, a, b) {
   if (viec === 'tep') { const id = `tep-${++soTep}`; tep.set(id, { loai: a, b: Buffer.from(b, 'base64') }); return id; }
   if (viec === 'xoa-tep') { tep.delete(a); return null; }
   if (viec === 'tai') { tai.push({ may, ten: a, b: Buffer.from(b, 'base64') }); return null; }
+  // Hộp in của máy trong app cài trên máy tính: ở đây cho trình duyệt in ra PDF để xem bản in có đúng khổ, đúng số trang.
+  if (viec === 'in') { const p = [...cacTrang].find((x) => x.ten === may); banIn.push({ may, pdf: await p.pdf({ preferCSSPageSize: true, printBackground: true }) }); return true; }
+  if (viec === 'bieu-tuong') { bieuTuong.set(may, a); return null; }
+  if (viec === 'cai') { daCai.push(may); return null; }
+  if (viec === 'mo-app') { daMoApp.push(may); return null; }
   throw new Error(`việc lạ: ${viec}`);
 }
 
@@ -118,6 +126,22 @@ async function tab(p, k) {
   await p.waitForTimeout(350);
 }
 const taiCuoi = (m) => [...tai].reverse().find((t) => t.may === m);
+// Đọc số trang và khổ giấy (điểm in, 72 điểm = 1 inch) của một tệp PDF trình duyệt in ra.
+function docPdf(buf) {
+  const s = buf.toString('latin1');
+  const trang = (s.match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+  const kho = [...s.matchAll(/\/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\]/g)].map((m) => [Number(m[3]) - Number(m[1]), Number(m[4]) - Number(m[2])]);
+  return { trang, kho };
+}
+const MM = 72 / 25.4;
+const gan = (a, b) => Math.abs(a - b) <= 1.5;
+async function inNgay(p) {
+  const n0 = banIn.length;
+  await p.click('.thu-xem [data-x="in"]');
+  for (let i = 0; i < 60 && banIn.length === n0; i++) await p.waitForTimeout(150);
+  must(banIn.length === n0 + 1, 'bấm In ngay mà không có bản in nào');
+  return docPdf(banIn[banIn.length - 1].pdf);
+}
 async function dienO(p, gt, goc = '#fields') {
   for (const [k, v] of Object.entries(gt)) {
     const dong = p.locator(`${goc} details.more:not([open])`).filter({ has: p.locator(`[data-k="${k}"]`) });
@@ -274,7 +298,7 @@ const goi = (p, url) => p.evaluate(async (u) => { const r = await window.__txcKi
   });
   await step('Tải bản sao dữ liệu: tệp zip có tệp cơ sở dữ liệu', async () => {
     await moVai(a);
-    await hopVai(a).locator('summary').click();
+    await hopVai(a).locator('summary', { hasText: 'Dữ liệu của bản thử' }).click();
     const n0 = tai.length;
     await hopVai(a).locator('[data-viec="sao"]').click();
     for (let i = 0; i < 40 && tai.length === n0; i++) await a.waitForTimeout(150);
@@ -504,11 +528,119 @@ const goi = (p, url) => p.evaluate(async (u) => { const r = await window.__txcKi
   });
 
   // ================================================================== 6
-  sec('6. Xóa hết để làm lại');
+  sec('6. App cài trên máy tính');
+  await step('Nơi không cài được app (điện thoại, trình duyệt): không có nút cài, bảng chọn vai có hướng dẫn cài', async () => {
+    eq(await a.locator('#thuCai').isHidden(), true, 'máy A có nút cài app');
+    await moVai(a);
+    await hopVai(a).locator('summary', { hasText: 'App trên máy tính' }).click();
+    has(flat(await hopVai(a).locator('#thuMayTinh').innerText()), /app Claude cho máy tính.*Install as app/);
+    eq(await hopVai(a).locator('[data-viec="cai"]').count(), 0, 'có nút cài ở nơi không cài được');
+    await hopVai(a).locator('[data-close]').click();
+  });
+  const e = await may('E', { rong: 1280, cao: 860, co: { __mayTinh: 'available' } });
+  await step('Trong app Claude cho máy tính: bấm Cài app máy tính thì Claude cài, sau đó nút đổi thành Mở app máy tính', async () => {
+    await e.waitForSelector('#thuCai:not([hidden])', { state: 'attached' });
+    eq(flat(await e.textContent('#thuCai')), 'Cài app máy tính', 'chữ trên nút');
+    await moVai(e);
+    await hopVai(e).locator('summary', { hasText: 'App trên máy tính' }).click();
+    has(flat(await hopVai(e).locator('#thuMayTinh').innerText()), /cửa sổ và biểu tượng riêng.*cần có mạng/);
+    const t = await toastOf(e, () => hopVai(e).locator('[data-viec="cai"]').click());
+    has(t, /Claude đang cài app/);
+    eq(daCai.join(','), 'E', 'máy đã gọi lệnh cài');
+    await hopVai(e).waitFor({ state: 'detached' });
+    eq(flat(await e.textContent('#thuCai')), 'Mở app máy tính', 'chữ trên nút sau khi cài');
+    await e.click('#thuCai');
+    for (let i = 0; i < 30 && !daMoApp.length; i++) await e.waitForTimeout(100);
+    eq(daMoApp.join(','), 'E', 'máy đã gọi lệnh mở app');
+    return t;
+  });
+  const f = await may('F', { rong: 1280, cao: 860, co: { __mayTinh: 'app' } });
+  let trangBieuMau = 0;
+  await step('Trong cửa sổ app đã cài: app có biểu tượng riêng, không còn nút cài', async () => {
+    for (let i = 0; i < 40 && !bieuTuong.has('F'); i++) await f.waitForTimeout(100);
+    const u = bieuTuong.get('F') || '';
+    has(u.slice(0, 30), /^data:image\/png;base64,/, 'biểu tượng không phải ảnh PNG');
+    const png = Buffer.from(u.split(',')[1], 'base64');
+    eq(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'đầu tệp PNG');
+    eq(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, '256x256', 'cỡ biểu tượng');
+    must(png.length < 256 * 1024, `biểu tượng nặng ${png.length} byte, quá 256 KB`);
+    fs.writeFileSync(path.join(OUT, 'bieu-tuong-app.png'), png);
+    eq(await f.locator('#thuCai').isHidden(), true, 'trong app vẫn còn nút cài');
+    await vaoVai(f, 'Công ty');
+    await moVai(f);
+    await hopVai(f).locator('summary', { hasText: 'App trên máy tính' }).click();
+    has(flat(await hopVai(f).locator('#thuMayTinh').innerText()), /đang dùng app cài trên máy tính/);
+    await hopVai(f).locator('[data-close]').click();
+    return `biểu tượng ${Math.round(png.length / 1024)} KB`;
+  });
+  await step('Trong app: trang tem có nút In ngay, bản in đúng khổ tem 100×100 mm, mỗi tem một trang, không lẫn màn hình app', async () => {
+    await tab(f, 'tem');
+    await f.locator('#main a[href^="/in/tem"]').first().click();
+    await f.waitForSelector('.thu-xem [data-x="in"]');
+    const soTem = await f.locator('.thu-xem-than').evaluate((el) => el.shadowRoot.querySelectorAll('.lb').length);
+    must(soTem > 0, 'trang tem không có tem nào');
+    await f.emulateMedia({ media: 'print' });
+    const an = await f.evaluate(() => ['#thuBar', 'header.top', '#main', '.thu-xem-thanh', '.thu-xem-chu'].filter((q) => { const x = document.querySelector(q); return x && getComputedStyle(x).display !== 'none'; }));
+    await f.screenshot({ path: path.join(OUT, '10-ban-in-tem.png') });
+    await f.emulateMedia({ media: null });
+    eq(an.join(','), '', 'phần còn hiện trên bản in');
+    const pdf = await inNgay(f);
+    fs.writeFileSync(path.join(OUT, 'tem-in-thang.pdf'), banIn[banIn.length - 1].pdf);
+    eq(pdf.trang, soTem, 'số trang của bản in so với số tem');
+    must(pdf.kho.length && pdf.kho.every(([w, h]) => gan(w, 100 * MM) && gan(h, 100 * MM)), `khổ giấy bản in tem: ${JSON.stringify(pdf.kho)}`);
+    await f.click('.thu-xem [data-x="dong"]');
+    eq(await f.locator('#thuInCss').count(), 0, 'khổ giấy của trang tem còn sót lại sau khi đóng');
+    return `${soTem} tem, ${pdf.trang} trang, khổ ${pdf.kho[0].map((x) => Math.round(x / MM)).join('×')} mm`;
+  });
+  await step('Trong app: biểu mẫu In ngay ra khổ A4', async () => {
+    const lo = (await goi(f, '/api/lots?status=&limit=50')).lots.find((l) => l.kind === 'thung');
+    await f.evaluate((id) => window.__txcKiem.mo(`/in/phieu-lo?lot=${id}`), lo.id);
+    await f.waitForSelector('.thu-xem [data-x="in"]');
+    const pdf = await inNgay(f);
+    fs.writeFileSync(path.join(OUT, 'bieu-mau-in-thang.pdf'), banIn[banIn.length - 1].pdf);
+    must(pdf.trang >= 1 && pdf.kho.every(([w, h]) => gan(w, 210 * MM) && gan(h, 297 * MM)), `bản in biểu mẫu: ${JSON.stringify(pdf)}`);
+    trangBieuMau = pdf.trang;
+    return `${pdf.trang} trang A4`;
+  });
+  await step('Trong app, hộp in của máy không mở được: báo rõ, vẫn tải tệp để in được', async () => {
+    await f.evaluate(() => { window.__inHong = true; });
+    const t = await toastOf(f, () => f.click('.thu-xem [data-x="in"]'));
+    has(t, /Chưa mở được hộp in của máy/);
+    const n0 = tai.length;
+    await f.click('.thu-xem [data-x="tai"]');
+    for (let i = 0; i < 40 && tai.length === n0; i++) await f.waitForTimeout(150);
+    eq(tai.length, n0 + 1, 'số tệp tải về');
+    await f.evaluate(() => { window.__inHong = false; });
+    await f.click('.thu-xem [data-x="dong"]');
+    // Bản in thẳng phải dàn trang giống tệp tải về mở bằng trình duyệt thường (cùng biểu mẫu, cùng lô).
+    fs.writeFileSync(path.join(OUT, 'bieu-mau.html'), taiCuoi('F').b);
+    const c2 = await B.newContext();
+    const p2 = await c2.newPage();
+    await p2.goto(`file://${path.join(OUT, 'bieu-mau.html')}`);
+    const rieng = docPdf(await p2.pdf({ preferCSSPageSize: true, printBackground: true }));
+    await c2.close();
+    eq(trangBieuMau, rieng.trang, 'số trang bản in thẳng so với tệp tải về');
+    return `${t} | bản in thẳng và tệp tải về đều ${rieng.trang} trang`;
+  });
+  await step('Trong app: nút In của sổ Kiểm soát in thẳng màn hình đang xem, không tải tệp', async () => {
+    await tab(f, 'kiem-soat');
+    const n0 = banIn.length, t0 = tai.length;
+    await f.click('#prt');
+    for (let i = 0; i < 60 && banIn.length === n0; i++) await f.waitForTimeout(150);
+    eq(banIn.length, n0 + 1, 'số bản in');
+    eq(tai.length, t0, 'số tệp tải về');
+    fs.writeFileSync(path.join(OUT, 'kiem-soat-in-thang.pdf'), banIn[banIn.length - 1].pdf);
+    const pdf = docPdf(banIn[banIn.length - 1].pdf);
+    must(pdf.trang >= 1, 'bản in sổ kiểm soát không có trang nào');
+    return `${pdf.trang} trang`;
+  });
+
+  // ================================================================== 7
+  sec('7. Xóa hết để làm lại');
   await step('Vai Công ty bấm Xóa hết: hỏi lại, xóa xong app trống trên mọi máy', async () => {
     await vaoVai(b, 'Công ty');
     await moVai(b);
-    await hopVai(b).locator('summary').click();
+    await hopVai(b).locator('summary', { hasText: 'Dữ liệu của bản thử' }).click();
     await hopVai(b).locator('[data-viec="xoa"]').click();
     const hoi = b.locator('dialog:has-text("Xóa toàn bộ dữ liệu")');
     await hoi.waitFor();

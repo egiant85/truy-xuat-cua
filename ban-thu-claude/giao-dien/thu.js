@@ -3,6 +3,7 @@
 /* global __TXC_PUB_CSS, __TXC_APP_CSS, __TXC_IN_TEM, __TXC_IN_BIEU_MAU */
 import { S, api, toast, esc, openDialog, confirmBox, ask } from '/static/ui.js';
 import { moc, mo, goiMayChu, coTheLui, duongHienTai, __txcHist } from './gia-lap.js';
+import { mt, khiMayTinhDoi, caiHoacMo, inCuaSo } from './may-tinh.js';
 
 const W = globalThis;
 const $ = (s, el = document) => el.querySelector(s);
@@ -121,7 +122,7 @@ moc.khiDoiDuong = (viec, url) => {
 
 // ---------- xem trang máy chủ dựng: hành trình công khai, trang in tem, biểu mẫu ----------
 const doiCss = (css) => css.replace(/@import[^;]+;/g, '').replace(/:root\b/g, ':host').replace(/(^|[\s,{}])(?:html|body)(?=[\s,{.:#>[])/g, '$1.trang');
-moc.dongTrang = () => { xem?.el.remove(); xem = null; };
+moc.dongTrang = () => { xem?.el.remove(); xem = null; document.getElementById('thuInCss')?.remove(); };
 moc.hienTrang = (ra) => {
   moc.dongTrang();
   // Bấm vào ảnh chứng từ: hiện ảnh to trong trang (app thật mở ảnh ở thẻ mới).
@@ -154,22 +155,47 @@ moc.hienTrang = (ra) => {
   el.className = 'thu-xem';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', doc.title || 'Trang xem');
-  el.innerHTML = `<div class="thu-xem-thanh"><button type="button" data-x="dong">‹ Về app</button><b></b>${trangIn ? '<button type="button" class="pri" data-x="tai">Tải tệp để in</button>' : ''}</div>
-    ${trangIn ? '<p class="thu-xem-chu">Bản chạy thử trong Claude không mở được hộp in. Bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in như bình thường (trong tệp có cả nút lưu ảnh tem).</p>' : ''}
+  // Trong cửa sổ app cài trên máy tính thì in thẳng được bằng hộp in của máy; ở chỗ khác chỉ có cách tải tệp.
+  const inThang = trangIn && mt.trongApp;
+  const nutIn = !trangIn ? '' : inThang
+    ? '<button type="button" class="pri" data-x="in">In ngay</button><button type="button" data-x="tai">Tải tệp để in</button>'
+    : '<button type="button" class="pri" data-x="tai">Tải tệp để in</button>';
+  const chuIn = inThang
+    ? 'Bấm In ngay để mở hộp in của máy. Không in được thì bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in.'
+    : 'Bản chạy thử trong Claude không mở được hộp in. Bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in như bình thường (trong tệp có cả nút lưu ảnh tem).';
+  el.innerHTML = `<div class="thu-xem-thanh"><button type="button" data-x="dong">‹ Về app</button><b></b>${nutIn}</div>
+    ${trangIn ? `<p class="thu-xem-chu">${chuIn}</p>` : ''}
     <div class="thu-xem-than"></div>`;
+  if (inThang) {
+    // Khi in chỉ còn lại nội dung trang in (kiểu in nằm ở thu.css). Khổ giấy của trang in phải đặt ở cấp trang mới có tác dụng.
+    el.classList.add('thu-xem-in');
+    const kho = document.createElement('style');
+    kho.id = 'thuInCss';
+    kho.textContent = (css.match(/@page\s*\{[^}]*\}/g) || []).join('\n');
+    document.head.appendChild(kho);
+  }
   $('b', el).textContent = doc.title || '';
   const than = $('.thu-xem-than', el).attachShadow({ mode: 'open' });
   than.innerHTML = `<style>${doiCss(css)}\n:host{display:block}.trang{min-height:100%}#inNgay,#luuAnh{display:none!important}</style><div class="trang">${doc.body.innerHTML}</div>`;
   than.querySelectorAll('img[src^="/"]').forEach(suaAnh);
+  const coTem = ra.url.startsWith('/in/tem') || ra.url.startsWith('/in/loai');
+  // Tem đã in hoặc đã tải về để in thì đánh dấu "đã in", như khi bấm In tem ở app thật.
+  const danhDauDaIn = () => {
+    const ds = maTem.filter((c) => !/-L\d+$/.test(c));
+    if (coTem && ds.length) api('/tags/printed', { method: 'POST', body: { codes: ds } }).catch(() => {});
+  };
   el.addEventListener('click', async (e) => {
-    const v = e.target.closest?.('[data-x]')?.dataset.x;
+    const nut = e.target.closest?.('[data-x]');
+    const v = nut?.dataset.x;
     if (v === 'dong') moc.dongTrang();
-    if (v === 'tai') {
-      const coTem = ra.url.startsWith('/in/tem') || ra.url.startsWith('/in/loai');
-      const duoc = await luuTep(`${coTem ? 'tem' : 'bieu-mau'}-${luc()}.html`, tepIn(html));
-      // Tem đã tải về để in thì đánh dấu "đã in", như khi bấm In tem ở app thật.
-      const ds = maTem.filter((c) => !/-L\d+$/.test(c));
-      if (duoc && coTem && ds.length) api('/tags/printed', { method: 'POST', body: { codes: ds } }).catch(() => {});
+    if (v === 'tai' && await luuTep(`${coTem ? 'tem' : 'bieu-mau'}-${luc()}.html`, tepIn(html))) danhDauDaIn();
+    if (v === 'in') {
+      nut.disabled = true;
+      try {
+        if (await inCuaSo()) danhDauDaIn(); // gọi ngay trong cú bấm: Claude chỉ cho in khi người dùng vừa bấm
+      } catch {
+        toast('Chưa mở được hộp in của máy. Bấm Tải tệp để in, mở tệp vừa tải bằng trình duyệt rồi in.', 8000);
+      } finally { nut.disabled = false; }
     }
   });
   document.body.appendChild(el);
@@ -196,6 +222,10 @@ function tepIn(html) {
 }
 // Nút "In" trên màn hình của app (ví dụ sổ kiểm soát): tải màn hình đang xem thành tệp để in.
 moc.inTrang = async () => {
+  if (mt.trongApp) {
+    // App cài trên máy tính: in thẳng màn hình đang xem, như app thật. Không in được thì xuống cách tải tệp.
+    try { await inCuaSo(); return; } catch { /* cửa sổ đang không in được */ }
+  }
   const than = $('#main')?.innerHTML || '';
   const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bản in</title><style>${__TXC_APP_CSS.replace(/@import[^;]+;/g, '')}</style><style>.acts,.fab,button{display:none!important}</style></head><body><main class="wrap">${than}</main><script>window.print()</script></body></html>`;
   if (await luuTep(`ban-in-${luc()}.html`, html)) toast('Bản chạy thử không mở được hộp in. Mở tệp vừa tải bằng trình duyệt để in.', 7000);
@@ -209,9 +239,30 @@ const thanh = $('#thuBar');
 thanh.innerHTML = `<button type="button" id="thuLui" aria-label="Quay lại màn hình trước">‹ Lùi</button>
   <b class="thu-chip">BẢN CHẠY THỬ</b>
   <button type="button" id="thuVai">Đổi vai</button>
+  <button type="button" id="thuCai" hidden>Cài app máy tính</button>
   <span class="thu-luu" id="thuLuu" role="status" aria-live="polite">Đang mở dữ liệu…</span>`;
 $('#thuLui').onclick = () => { if (xem) moc.dongTrang(); else __txcHist.back(); };
 $('#thuVai').onclick = () => chonVai();
+$('#thuCai').onclick = async () => { const m = await caiHoacMo(); if (m) toast(m, 9000); };
+
+// ---------- app cài trên máy tính ----------
+const TEN_NUT_CAI = () => (mt.cai === 'installed' ? 'Mở app máy tính' : 'Cài app máy tính');
+// Có nút khi cài được ngay, hoặc máy đã cài và Claude cho mở app từ trang (đang ở trong app thì không cần nút mở).
+const coNutCai = () => mt.cai === 'available' || (mt.cai === 'installed' && !mt.trongApp && !!mt.cap?.install?.open);
+function khoiMayTinh() {
+  const nut = coNutCai() ? `<div class="acts"><button type="button" class="sm" data-viec="cai">${TEN_NUT_CAI()}</button></div>` : '';
+  if (mt.cai === 'available') return `<p class="note">Cài trang này thành một app trên máy tính, có cửa sổ và biểu tượng riêng. Dữ liệu vẫn lưu trên đám mây của Claude, chung với link của trang, nên app cần có mạng.</p>${nut}`;
+  if (mt.trongApp) return '<p class="note">Bạn đang dùng app cài trên máy tính. Dữ liệu vẫn lưu trên đám mây của Claude, chung với link của trang. Trang tem và biểu mẫu có nút In ngay.</p>';
+  if (mt.cai === 'installed') return `<p class="note">Máy này đã cài app. ${nut ? 'Bấm nút dưới để mở.' : 'Mở app Truy xuất cua từ danh sách ứng dụng của máy.'}</p>${nut}`;
+  return '<p class="note">Muốn cài thành app trên máy tính: mở trang này trong app Claude cho máy tính, bấm menu của trang rồi chọn Install as app. Trên điện thoại và trên trình duyệt không cài được.</p>';
+}
+khiMayTinhDoi(() => {
+  const b = $('#thuCai');
+  b.hidden = !coNutCai();
+  b.textContent = TEN_NUT_CAI();
+  const khoi = document.querySelector('dialog[open] #thuMayTinh');
+  if (khoi) khoi.innerHTML = khoiMayTinh();
+});
 
 const gio = (iso) => { const d = new Date(Date.parse(iso) + 7 * 3600e3); return Number.isFinite(d.getTime()) ? d.toISOString().slice(11, 16) : ''; };
 function chuLuu(tt) {
@@ -276,6 +327,7 @@ async function chonVai() {
       <p class="note">${esc(chuLuu(ttCuoi || { che: 'dang-mo' }))}. Mọi máy mở cùng trang này thấy cùng dữ liệu. Hai việc dưới đây cần vào vai Công ty trước.</p>
       <div class="acts"><button type="button" class="sm" data-viec="sao">Tải bản sao dữ liệu</button><button type="button" class="sm" data-viec="xoa">Xóa hết, làm lại từ đầu</button></div>
     </details>
+    <details class="thu-them"><summary>App trên máy tính</summary><div id="thuMayTinh">${khoiMayTinh()}</div></details>
     <p class="errmsg" id="thuLoi" hidden></p>
     <div class="acts" style="margin-top:12px"><button type="button" data-close>Đóng</button></div>`);
   d.closed.then(() => { dangChon = false; });
@@ -299,6 +351,12 @@ async function chonVai() {
         await khoiDongLai();
         toast('Đã nạp dữ liệu mẫu. Chọn một vai để thử.');
         setTimeout(chonVai, 50);
+        return;
+      }
+      if (nut.dataset.viec === 'cai') {
+        const m = await caiHoacMo(); // gọi ngay trong cú bấm, trước mọi việc khác
+        d.close('');
+        if (m) toast(m, 9000);
         return;
       }
       if (nut.dataset.viec === 'sao') { d.close(''); await mo('/thu/sao-luu.zip'); return; }

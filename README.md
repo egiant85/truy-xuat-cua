@@ -93,11 +93,19 @@ Khác app thật ở những điểm sau:
 - Ai mở được trang là chọn được mọi vai.
 - Máy ảnh: lần đầu trang hỏi quyền một lần rồi tự tải lại. Trong app Claude trên điện thoại máy ảnh có thể không dùng được; khi đó chọn ảnh có sẵn hoặc gõ mã.
 - Không lấy được vị trí của máy: app dùng tọa độ điểm đã đăng ký hoặc tọa độ trong ảnh.
-- In tem, in biểu mẫu: bấm "Tải tệp để in", mở tệp vừa tải bằng trình duyệt rồi in như thường.
+- In tem, in biểu mẫu: bấm "Tải tệp để in", mở tệp vừa tải bằng trình duyệt rồi in như thường. Riêng trong app cài trên máy tính (mục dưới) có thêm nút "In ngay" mở thẳng hộp in của máy.
 - Mã QR trên tem của bản thử mang địa chỉ giả, nên chỉ nút Quét trong app hoặc gõ mã mới đọc được; máy ảnh thường của điện thoại quét sẽ không mở ra gì.
 - Đọc chữ trên ảnh bằng AI: tắt.
 - Mỗi lần lưu gửi lại cả cơ sở dữ liệu đã nén, nên chỉ hợp với vài trăm lô. Hai máy bấm lưu cùng lúc thì máy sau chờ vài giây.
 - Ảnh do người có quyền đóng góp (không phải chủ trang hay người có quyền sửa) gửi lên có thể không lưu được vào kho tệp; khi đó trang báo ảnh chỉ còn trong lần mở này.
+
+App cài trên máy tính (làm ngày 25/12/2026):
+
+- Trang cài được thành một app có cửa sổ và biểu tượng riêng trên máy tính. Cách cài: mở trang trong app Claude cho máy tính, bấm nút "Cài app máy tính" trên thanh của bản thử (hoặc mở "Chọn vai", mục "App trên máy tính"); nếu không thấy nút thì bấm menu của trang rồi chọn "Install as app". Trên điện thoại và trên trình duyệt không cài được.
+- Dữ liệu của app vẫn là kho dữ liệu của trang trên đám mây Claude, chung với link: nhập ở app thì mở link cũng thấy và ngược lại. Vì vậy app cần có mạng; đây không phải app chạy không cần mạng.
+- Trong cửa sổ app: trang tem và biểu mẫu có nút "In ngay" (tem ra đúng khổ tem, mỗi tem một trang; biểu mẫu ra khổ A4), nút In ở sổ Kiểm soát in thẳng màn hình đang xem. Hộp in không mở được thì vẫn dùng "Tải tệp để in".
+- Phần mã nằm ở `ban-thu-claude/giao-dien/may-tinh.js` (nút cài, nút mở app, biểu tượng, lệnh in) và kiểu in trong `thu.css`. App không xin thêm quyền nào của máy (không đọc tệp, không chạy lệnh). Cố ý không đặt cỡ cửa sổ, vì lệnh đó có thể làm trang tải lại mà chưa thử được trên app thật.
+- Chưa ai cài app thật. Phần cài, biểu tượng và in thẳng mới được thử bằng môi trường Claude giả trong kịch bản (bản in xuất ra PDF để đo khổ giấy và số trang).
 
 Dựng lại gói trang (kết quả nằm trong `ban-thu-claude/trang/`, không ghi vào kho mã):
 
@@ -111,13 +119,13 @@ Chạy 513 kiểm thử của app trên bộ máy chủ đã đóng gói để c
 npm run thu:kiem
 ```
 
-Kịch bản 38 bước trên trình duyệt: hai máy dùng chung một kho, người chỉ xem, mất kết nối, tải lại, mở ngoài Claude (cần Playwright, không phải thư viện của dự án):
+Kịch bản 45 bước trên trình duyệt: hai máy dùng chung một kho, người chỉ xem, mất kết nối, tải lại, mở ngoài Claude, cài và in trong app máy tính (cần Playwright, không phải thư viện của dự án):
 
 ```bash
 npm run thu:kich-ban
 ```
 
-Sau khi sửa gì trong `src/`, `public/` hay `ban-thu-claude/` thì dựng lại rồi đưa các tệp trong `ban-thu-claude/trang/` lên trang (index.html, app.css, thu.css, may-chu.js, giao-dien.js, sql-asm.js và thư mục fonts). Trang khai báo bốn quyền: kho dữ liệu, kho tệp, máy ảnh, tải tệp.
+Sau khi sửa gì trong `src/`, `public/` hay `ban-thu-claude/` thì dựng lại rồi đưa các tệp trong `ban-thu-claude/trang/` lên trang (index.html, app.css, thu.css, may-chu.js, giao-dien.js, sql-asm.js và thư mục fonts). Trang khai báo năm quyền: kho dữ liệu, kho tệp, máy ảnh, tải tệp, app máy tính. Thêm quyền mới thì khai báo quyền trước, rồi mới đưa mã dùng quyền đó lên.
 
 ## Chạy thật
 

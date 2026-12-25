@@ -23,4 +23,13 @@
 .thu-xem-than{flex:1;overflow:auto;contain:paint}
 .thu-xem-anh{display:grid;place-items:center;background:#10201d}
 .thu-xem-anh img{max-width:100%;max-height:100%;object-fit:contain}
-@media print{.thu-bar{display:none!important}}
+@media print{.thu-bar,#toast{display:none!important}}
+.thu-bar button[hidden]{display:none}
+/* In thẳng trong app cài trên máy tính: khi đang mở trang in thì bản in chỉ có nội dung trang đó. */
+@media print{
+  body:has(>.thu-xem-in)>*:not(.thu-xem-in){display:none!important}
+  body:has(>.thu-xem-in){background:#fff!important;margin:0!important;padding:0!important}
+  .thu-xem-in{position:static!important;display:block!important;background:#fff!important}
+  .thu-xem-in>.thu-xem-thanh,.thu-xem-in>.thu-xem-chu{display:none!important}
+  .thu-xem-in>.thu-xem-than{overflow:visible!important;contain:none!important}
+}

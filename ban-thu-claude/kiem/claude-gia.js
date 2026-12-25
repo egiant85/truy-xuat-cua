@@ -1,7 +1,8 @@
 // Giả lập môi trường trang của Claude để thử tại chỗ: kho dữ liệu, kho tệp, tải tệp, quyền người xem.
 // Dữ liệu nằm ở phía Node (qua window.__kg) nên nhiều "máy" (nhiều cửa sổ trình duyệt) dùng chung một kho.
 // Cờ để dựng tình huống: __khoHong (mất kết nối kho), __chiDoc (người chỉ có quyền xem), __khongKhoa (không dùng được khóa ghi),
-// __chamDau (số mili giây làm chậm lần ghi tài liệu "kho/dau"), __khongTep (không có kho tệp).
+// __chamDau (số mili giây làm chậm lần ghi tài liệu "kho/dau"), __khongTep (không có kho tệp),
+// __mayTinh ('available': cài được app máy tính; 'installed': máy đã cài; 'app': đang ở trong cửa sổ app), __inHong (hộp in không mở được).
 (() => {
   const nghe = new Map();
   const snap = async (p, dem) => {
@@ -46,5 +47,20 @@
     },
   };
   const user = { can: async () => !window.__chiDoc, isOwner: async () => !window.__chiDoc, canEdit: async () => !window.__chiDoc };
-  window.claude = { use: async (ten) => ({ db, downloads, user, assets: window.__khongTep || window.__chiDoc ? null : assets })[ten] ?? null };
+  // App cài trên máy tính: ngoài cửa sổ app chỉ có phần "install"; trong cửa sổ app có thêm in và biểu tượng.
+  const desktop = !window.__mayTinh ? null : (() => {
+    let tt = window.__mayTinh === 'app' ? 'installed' : window.__mayTinh;
+    const install = {
+      state: async () => tt,
+      request: async () => { await window.__kg('cai'); tt = 'installed'; return 'installed'; },
+      open: async () => { await window.__kg('mo-app'); return 'opened'; },
+    };
+    if (window.__mayTinh !== 'app') return { install };
+    return {
+      install,
+      window: { print: async () => { if (window.__inHong) throw new Error('EBUSY: cửa sổ đang bận'); return window.__kg('in'); } },
+      app: { dock: { setIcon: async (u) => { await window.__kg('bieu-tuong', u); return { written: true }; } } },
+    };
+  })();
+  window.claude = { use: async (ten) => ({ db, downloads, user, desktop, assets: window.__khongTep || window.__chiDoc ? null : assets })[ten] ?? null };
 })();
