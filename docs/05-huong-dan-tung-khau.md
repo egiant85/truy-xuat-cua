@@ -5,7 +5,9 @@ Mỗi người chỉ thấy đúng phần việc của khâu mình. Cách làm c
 1. Bấm Quét mã QR, đưa máy ảnh vào tem trên thùng hoặc mã trên phiếu.
 2. App chọn sẵn việc kế tiếp của khâu mình. Sai thì bấm chọn việc khác.
 3. Điền vài ô chính. Ô có dấu sao là bắt buộc. Ô phụ nằm trong mục "Ghi thêm (không bắt buộc)", không cần thì bỏ qua.
-4. Bấm Lưu. App hiện lại mốc vừa ghi để kiểm.
+4. Bấm Lưu (nút cam luôn nằm ở đáy màn hình). App hiện lại mốc vừa ghi để kiểm.
+
+Giờ và vị trí app tự ghi, hiện ở dòng có dấu ✓ phía trên nút Lưu. Chỉ bấm vào dòng đó khi cần sửa giờ, chọn điểm, hoặc thêm ghi chú. Dòng hiện dấu ! màu đỏ là chưa có vị trí: bấm vào, bật định vị rồi bấm Lấy lại vị trí.
 
 ## Lần đầu, ai cũng làm
 1. Bấm đường dẫn công ty gửi qua Zalo. Nếu máy ảnh không mở được trong Zalo, bấm "Mở bằng trình duyệt" (Chrome hoặc Safari).

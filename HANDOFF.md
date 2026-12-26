@@ -1,4 +1,4 @@
-# Bàn giao: app truy xuất cua (21/12/2026, cập nhật lần cuối 25/12/2026)
+# Bàn giao: app truy xuất cua (21/12/2026, cập nhật lần cuối 26/12/2026)
 
 Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuyện cũ) tiếp tục được ngay. Đọc tệp này trước, rồi mới đọc `CLAUDE.md`, `README.md` và `docs/`.
 
@@ -6,14 +6,14 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 
 - Từ ngày 22/12/2026 dự án nằm trong kho mã `egiant85/truy-xuat-cua` trên GitHub, nhánh `main`. Giant bảo đẩy thẳng lên nhánh mặc định, không tạo yêu cầu gộp.
 - Một bản đính chính: bản bàn giao ngày 21/12/2026 ghi "dự án không nằm trong git". Điều đó đúng vào ngày 21/12/2026 và không còn đúng nữa.
-- Kho đang ở chế độ CÔNG KHAI (kiểm lại ngày 25/12/2026, vẫn `public`). Giant đã quyết ngày 22/12/2026: chuyển sang RIÊNG TƯ. Phiên làm việc không đổi được (yêu cầu ghi cài đặt kho bị từ chối), nên Giant tự đổi trong Settings của kho. Trước khi làm việc khác, kiểm lại bằng lệnh `gh api repos/egiant85/truy-xuat-cua --jq .visibility`; nếu vẫn là `public` thì nhắc Giant.
+- Kho đang ở chế độ CÔNG KHAI (kiểm lại ngày 26/12/2026, vẫn `public`). Giant đã quyết ngày 22/12/2026: chuyển sang RIÊNG TƯ. Phiên làm việc không đổi được (yêu cầu ghi cài đặt kho bị từ chối), nên Giant tự đổi trong Settings của kho. Trước khi làm việc khác, kiểm lại bằng lệnh `gh api repos/egiant85/truy-xuat-cua --jq .visibility`; nếu vẫn là `public` thì nhắc Giant.
 - Vì kho đang công khai: tuyệt đối không ghi vào kho dữ liệu khách hàng, khóa bí mật, tệp `.env`, thư mục `data` hay `du-lieu-mau/`.
 - App thật CHƯA được đưa lên máy chủ nào. Ngày 22/12/2026 Giant bảo tạm chưa thuê máy chủ, tìm phương án khác: trước hết có một link chạy thử, dữ liệu lưu trên đám mây của Claude; sau đó làm một app thử tải về dùng không cần mạng.
 - Bước một đã làm tối 22/12/2026: "bản chạy thử trong Claude", một trang riêng tư trong tài khoản Claude của Giant, tên trang "Truy xuất cua - bản chạy thử". Địa chỉ và mã của trang cố ý KHÔNG ghi vào kho mã (kho đang công khai); phiên mới tìm trang bằng công cụ liệt kê trang của tài khoản, theo tên. Chưa ai mở trang thật: mọi kiểm tra là tại chỗ (xem mục "Đã kiểm").
 - Bước hai: ngày 25/12/2026 Giant chọn "App máy tính" (trong ba kiểu đã đưa ra). Đã làm cùng ngày: trang chạy thử cài được thành app trên máy tính từ app Claude cho máy tính, có biểu tượng riêng và nút "In ngay". Dữ liệu vẫn nằm trên đám mây của Claude, chung với link, nên app CẦN MẠNG: đây không phải app chạy không cần mạng, và điều đó đã nói rõ với Giant khi đưa ra ba kiểu. Chiều 25/12/2026 Giant báo ĐÃ CÀI ĐƯỢC app. Chưa có báo về in thẳng, cỡ cửa sổ, máy ảnh trong app (xem "CHƯA KIỂM").
 - Tối 25/12/2026 Giant yêu cầu thêm hai cách để người khác dùng thử: (1) một tệp app gửi cho mọi người tải về điện thoại chạy luôn, làm Android trước; (2) một link mở ra là dùng, không cần tải. Đã làm cả hai cùng ngày: thư mục `ban-thu-android/` (tệp `.apk`) và trang mới tên "Truy xuất cua - dùng thử" trong tài khoản Claude của Giant. Ở cả hai, dữ liệu nằm trong máy của từng người, không chung.
 - Khóa ký app Android KHÔNG có trong kho. Phiên 25/12/2026 đã tạo khóa và gửi riêng cho Giant giữ. Muốn ra bản mới thì xin lại Giant tệp khóa đó; dùng khóa khác thì người đã cài phải gỡ app và mất dữ liệu.
-- ĐỪNG để Giant chia sẻ công khai trang "bản chạy thử" (trang có dữ liệu chung): người có link và đã đăng nhập đọc được cả kho, gồm giá và tên người. Trang để chia sẻ công khai là trang "dùng thử".
+- ĐỪNG để Giant chia sẻ công khai trang "bản chạy thử" (trang có dữ liệu chung): người có link và đã đăng nhập đọc được cả kho, gồm giá và tên người. Trang để chia sẻ công khai là trang "dùng thử"; kiểm ngày 26/12/2026: Giant đã mở công khai trang "dùng thử", ai có link cũng mở được, dữ liệu nằm trong máy từng người.
 - Máy ảo của phiên làm việc là tạm thời. Việc gì chưa ghi và chưa đẩy lên kho thì mất khi hết phiên.
 - Tệp `truy-xuat-cua.zip` gửi Giant ngày 21/12/2026 là bản lưu phụ, cùng nội dung mã nguồn với bản ghi đầu tiên trong kho.
 
@@ -32,7 +32,7 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 
 - Ngày 25/12/2026: bản chạy thử cài được thành app trên máy tính (`ban-thu-claude/giao-dien/may-tinh.js`), trang đã được cập nhật và khai báo thêm quyền app máy tính.
 
-ĐANG DỞ: không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, trang chạy thử đã cập nhật ngày 25/12/2026, Giant đã cài được app máy tính. Việc tiếp theo là của Giant: thử các vai, thử "In ngay", báo lại chỗ sai (xem bảng "Việc bị chặn").
+ĐANG DỞ: không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, bản đám mây chờ tài khoản, Giant đã cài được app máy tính. Việc tiếp theo là của Giant: thử các vai, thử "In ngay", báo lại chỗ sai (xem bảng "Việc bị chặn").
 
 CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 
@@ -41,7 +41,7 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 - Số hóa quy trình, hồ sơ nội bộ của công ty chủ chuỗi (Giant bảo để sau, có thể thành app riêng).
 - Tự cấn trừ công nợ khi có bên trả thay.
 - Nhãn có chữ Hán trong tài liệu tổng hợp Giant gửi: KHÔNG làm, vì `CLAUDE.md` cấm chữ Hán.
-- Đưa app thật lên máy chủ: Giant bảo tạm dừng ngày 22/12/2026.
+- Đưa app thật lên máy chủ: Giant bảo tạm dừng ngày 22/12/2026; ngày 26/12/2026 hỏi lại, bản đám mây đã sẵn, chờ quyết.
 
 ## Quyết định đã chốt và lý do
 
@@ -71,6 +71,19 @@ CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 21. Ngày 25/12/2026, app Android và link dùng thử giữ dữ liệu trong máy người dùng. Lý do: kho dữ liệu của trang Claude không cho người ngoài tổ chức ghi (trừ người được mời quyền sửa), và app cài từ tệp không đăng nhập được vào Claude. Muốn mọi máy chung dữ liệu thì cần máy chủ thật, Giant đang tạm hoãn.
 22. Link dùng thử là một trang RIÊNG, không khai báo quyền nào. Lý do: mở công khai trang này không lộ gì của Giant, còn trang chính có dữ liệu chung.
 23. App Android viết bằng Java thuần, không thư viện ngoài, dựng bằng công cụ của Ubuntu. Lý do: máy ảo của phiên không tải được bộ công cụ của Google. Không xin quyền vào mạng, để người cài yên tâm app không gửi gì đi.
+
+## Thay đổi ngày 26/12/2026 (một dữ liệu chung, màn hình gọn)
+
+Giant hỏi: kho mã là gì, sao phải riêng tư; app có chạy trên đám mây của Claude được không; muốn dữ liệu và tính năng (in, quét QR) giống hệt nhau trên app, link điện thoại và web máy tính; người dùng ít rành công nghệ nên phải thật đơn giản, nhanh.
+
+- Kết luận: đám mây của Claude chỉ hợp để thử trong nhóm nhỏ có tài khoản Claude (người ngoài không ghi được vào kho chung, trang không in thẳng được). Muốn mọi máy như nhau thì app thật phải có MỘT địa chỉ chung.
+- Thư mục `dam-may/`: app thật chạy trên Cloudflare (gói miễn phí), cùng `src/` và `public/`, không tách mã. Xem README, mục "Máy chủ đám mây". CHƯA đưa lên thật: chờ Giant quyết và có tài khoản.
+- `src/db.js`: `KHUC` (chia nhỏ danh sách mã, kho đám mây nhận tối đa 100 tham số), `tx()` dùng giao dịch của kho đám mây, `nhoTam()` nhớ tạm ba trang tổng hợp tới lần ghi kế tiếp, thêm chỉ mục `ix_events_at`. Tìm kiếm dùng `instr` thay `LIKE`. `src/tieu-de.js`: tiêu đề bảo vệ dùng chung hai máy chủ.
+- Màn hình ghi: giờ, vị trí, ghi chú gom vào một dòng "App tự ghi" (`autoHtml`, `autoWire` trong `public/ui.js`), đỏ lên khi thiếu vị trí; ảnh còn một nút; nút Lưu luôn ở đáy màn hình; các lần ghi trước thu lại; bỏ nút Quét nổi ở màn hình ghi; nút "Cài app vào máy này" khi trình duyệt cho phép; máy tính mở sẵn ô gõ mã. Đã cân nhắc và KHÔNG thêm nút "lấy số kg lần trước": dễ thành ghi số chưa cân.
+- Kịch bản mới `test/thao-tac-that/moi-may.cjs`: cùng những việc đó trên điện thoại và máy tính.
+- Đã kiểm ngày 26/12/2026: `npm test` 514/514; `npm run may:kiem` 514/514; `thu:kiem` 514/514; `thu:kich-ban` 45/45; `thu:dien-thoai` 17/17; trên bản đám mây chạy tại chỗ: `kich-ban.cjs` 112/112, `moi-may.cjs` 18/18, `camera.cjs` đạt; trên máy chủ thường: `nhap-het.cjs` 37/37, `kiem-soat.cjs` 40/40; dữ liệu ghi bằng trang "dùng thử" bản cũ mở bằng bản mới còn nguyên.
+- CHƯA kiểm: chạy thật trên Cloudflare; địa chỉ của họ mở từ Việt Nam có thông không; điện thoại, máy in thật.
+- App Android bản online (mở vào địa chỉ chung) CHƯA làm: chờ có địa chỉ. Trước mắt "Cài app vào máy này" trên Chrome đã cho biểu tượng app, dữ liệu chung. Tệp `.apk` đã gửi vẫn là bản thử có dữ liệu riêng trong từng máy.
 
 ## Thay đổi tối 25/12/2026 (app Android và link dùng thử)
 
@@ -187,9 +200,9 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Cho nhân viên dùng bản chạy thử | Giant bấm Share trên trang; phiên làm việc không đổi được quyền chia sẻ | Giant |
 | Thử app máy tính (đã cài được ngày 25/12/2026) | Giant thử "In ngay" một tem và một biểu mẫu, xem cỡ cửa sổ và biểu tượng, báo lại chỗ sai | Giant |
 | Thử tệp `.apk` trên MỘT điện thoại Android thật trước khi gửi rộng | Giant cài, mở, nạp dữ liệu mẫu, quét một mã; báo lại nếu trắng màn hình hoặc tự tắt | Giant |
-| Mở link dùng thử cho mọi người | Giant bấm Share trên trang "Truy xuất cua - dùng thử", chọn ai có link cũng xem được | Giant |
 | Giữ khóa ký app Android | Giant cất tệp zip khóa đã gửi riêng ngày 25/12/2026 | Giant |
-| Đưa app thật lên máy chủ | Giant quyết khi nào thuê máy chủ | Giant |
+| Đưa app thật lên đám mây (`dam-may/`) | Giant đồng ý dùng Cloudflare miễn phí để thử với dữ liệu giả, tự tạo tài khoản và dán mã truy cập (API token) vào ô bảo mật; hoặc chọn thuê máy chủ ở Việt Nam | Giant |
+| Nhập tên người thật khi máy chủ ở nước ngoài | Người am hiểu pháp lý đối chiếu Điều 20 Luật số 91/2025/QH15 với bản gốc | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
 
@@ -207,7 +220,7 @@ git branch --show-current && git log --oneline -3
 npm ci && npm test
 ```
 
-Kết quả phải là 513 kiểm thử, 513 đạt. Nếu khác, dừng lại tìm nguyên nhân trước khi sửa gì.
+Kết quả phải là 514 kiểm thử, 514 đạt. Nếu khác, dừng lại tìm nguyên nhân trước khi sửa gì.
 
 3. Nếu Giant báo lỗi ở bản chạy thử: sửa trong `src/`, `public/` (lỗi của app) hoặc `ban-thu-claude/` (lỗi riêng của bản thử), chạy `npm test`, `npm run thu:kiem`, `npm run thu:kich-ban`, rồi `npm run thu:dung` và đưa các tệp trong `ban-thu-claude/trang/` lên trang "Truy xuất cua - bản chạy thử" (đọc phiên bản đang chạy của trang trước, giữ nguyên năm quyền đã khai báo: kho dữ liệu, kho tệp, máy ảnh, tải tệp, app máy tính). Không xóa dữ liệu trong kho của trang khi chưa hỏi Giant.
 4. Nếu Giant báo lỗi ở app máy tính (không cài được, in sai khổ, cửa sổ quá nhỏ): đọc lại hướng dẫn hiện hành của Claude về quyền app máy tính trước khi sửa `ban-thu-claude/giao-dien/may-tinh.js`, vì phần này chưa từng chạy trên app thật. Nếu Giant muốn một app chạy hẳn không cần mạng (dữ liệu nằm trong máy): đó là việc khác, phần lõi dùng lại được là `ban-thu-claude/may-chu/` và `giao-dien/`, chế độ "mở ngoài Claude" đã lưu dữ liệu trong máy (IndexedDB) và đã có trong kịch bản.
@@ -230,7 +243,7 @@ Kịch bản trình duyệt (cần Playwright; Playwright KHÔNG phải thư vi�
 OUT=/duong/dan/ket-qua/ node test/thao-tac-that/kich-ban.cjs
 ```
 
-- Mỗi kịch bản cần máy chủ khởi động lại với thư mục dữ liệu trống. Riêng `camera.cjs` chạy ngay sau `kich-ban.cjs` trên cùng dữ liệu và cùng `OUT`.
+- Mỗi kịch bản cần máy chủ khởi động lại với thư mục dữ liệu trống. Riêng `camera.cjs`, `moi-may.cjs` chạy ngay sau `kich-ban.cjs` trên cùng dữ liệu và cùng `OUT`.
 - Biến môi trường: `B` (địa chỉ app, mặc định `http://localhost:3100`), `ADMIN_PASSWORD` (mặc định `matkhau-thu-123`), `OUT` (thư mục kết quả).
 
 Tạo lại bảng tình huống:

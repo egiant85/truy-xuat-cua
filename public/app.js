@@ -1,7 +1,7 @@
 // App chính: đăng nhập, trang của từng khâu, quét mã và ghi khâu, hộ nuôi báo thu hoạch.
 import {
   S, $, $$, esc, enc, fmt, showT, api, toast, cid, go, live, vnNum, ICON, stageName, stagesOn, canDo, KIND, STATUS,
-  localInput, fromLocalInput, fieldsHtml, readFields, markFields, apiKg, uploadBlob, currentValues, locWidget, photoWidget, confirmBox,
+  fromLocalInput, fieldsHtml, readFields, markFields, apiKg, uploadBlob, currentValues, autoHtml, autoWire, locWidget, photoWidget, confirmBox, tayCam,
   moneyWidget, remember, fmtMoney, TRA, moneyRowHtml, payDialog,
 } from '/static/ui.js';
 import { openScanner, parseCode } from '/static/scan.js';
@@ -70,7 +70,7 @@ function drawTabs(path) {
 }
 function drawFab(path) {
   let f = $('#fab');
-  const show = S.me.user && S.me.user.kind !== 'farmer' && S.me.user.kind !== 'helper' && !path.startsWith('/app/ghi/') && path !== '/app';
+  const show = S.me.user && S.me.user.kind !== 'farmer' && S.me.user.kind !== 'helper' && path !== '/app' && !/^\/app\/(ghi\/|tao$|nhat-ky$|gop$|dong-thung$)/.test(path);
   if (!show) { f?.remove(); return; }
   if (!f) {
     f = document.createElement('button');
@@ -87,6 +87,25 @@ async function drawWho() {
   const role = !u ? '' : u.kind === 'admin' ? 'Công ty' : u.kind === 'farmer' ? `Hộ ${u.maHo || ''}` : u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ` : stageName(u.role);
   $('#who').innerHTML = `${u ? `<b>${esc(u.name)}</b>${esc(role)}` : ''}${!navigator.onLine ? '<span class="net">Mất sóng</span>' : ''}${n ? `<span class="net">Chờ gửi ${n}</span>` : ''}`;
 }
+
+// Chrome, Edge trên điện thoại và máy tính cho phép cài app bằng một lần bấm: giữ lại lời mời để hiện nút ở trang chính.
+let moiCai = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  moiCai = e;
+  const cu = $('#cai');
+  if (cu) cu.innerHTML = installHint();
+});
+window.addEventListener('appinstalled', () => { moiCai = null; const cu = $('#cai'); if (cu) cu.innerHTML = ''; });
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-cai]') || !moiCai) return;
+  const m = moiCai;
+  moiCai = null;
+  m.prompt();
+  await m.userChoice.catch(() => {});
+  const cu = $('#cai');
+  if (cu) cu.innerHTML = installHint();
+});
 
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[data-go]');
@@ -167,9 +186,9 @@ async function home(m, t) {
     <div id="qcard"></div>
     ${st?.evs.some((e) => e.money) ? `<a class="tile light" href="/app/so-tien" data-go><span class="ic">${ICON.money}</span><span><b>Sổ tiền hàng</b><small>Tiền đã trả, còn nợ; ghi trả nợ</small></span></a>` : ''}
     <a class="tile light" href="/app/cua-toi" data-go><span class="ic">${ICON.list}</span><span><b>Lần ghi của tôi</b><small>Xem lại các lần đã ghi</small></span></a>
-    <details class="card white"><summary>Không quét được? Gõ mã</summary>
+    <details class="card white" ${tayCam() ? '' : 'open'}><summary>Không quét được? Gõ mã</summary>
       <form id="typed" class="acts" style="margin-top:8px"><input name="c" placeholder="Mã in dưới QR" aria-label="Mã in dưới QR" style="flex:1;min-width:180px"><button class="dark">Mở</button></form></details>
-    ${installHint()}
+    <div id="cai">${installHint()}</div>
   </div>`;
   $('#scan').onclick = scanAndGo;
   $('#typed').onsubmit = (e) => { e.preventDefault(); const c = parseCode(e.target.c.value); if (c) go(`/app/ghi/${enc(c)}`); else toast('Mã không đúng dạng.'); };
@@ -185,12 +204,13 @@ function farmerHome() {
     <div id="qcard"></div>
     <a class="tile light" href="/app/cua-toi" data-go><span class="ic">${ICON.list}</span><span><b>Lần gửi của tôi</b><small>Xem lần nào công ty đã xác nhận</small></span></a>
     <p class="note">Phần hộ gửi chỉ hiện cho người mua sau khi công ty xác nhận. App không hỏi họ tên, số căn cước hay số điện thoại.</p>
-    ${installHint()}
+    <div id="cai">${installHint()}</div>
   </div>`;
   queueCard($('#qcard'));
 }
 function installHint() {
   if (matchMedia('(display-mode: standalone)').matches) return '';
+  if (moiCai) return `<button type="button" class="tile light" data-cai><span class="ic">${ICON.plus}</span><span><b>Cài app vào máy này</b><small>Bấm một lần, lần sau mở bằng biểu tượng, không cần tìm lại đường dẫn</small></span></button>`;
   return '<details class="card white"><summary>Đưa app ra màn hình chính</summary><p>Điện thoại Android (Chrome): bấm dấu ba chấm góc trên, chọn "Thêm vào màn hình chính".<br>iPhone (Safari): bấm nút Chia sẻ, chọn "Thêm vào MH chính".<br>Lần sau bấm biểu tượng là vào thẳng, không cần mở lại Zalo.</p></details>';
 }
 async function queueCard(el) {
@@ -251,20 +271,19 @@ async function recordPage(code, t) {
     <div class="card">
       <div class="note">Mã đang ghi</div><div class="big">${esc(code)}</div>
       ${lot ? `<div>${esc(KIND[lot.kind] || 'Lô')}${nowKg(lot) ? ` · ${fmt(nowKg(lot))} kg` : ''}${lot.curKg != null && lot.kg && Math.abs(lot.curKg - lot.kg) > 0.05 ? ` <span class="note">(lúc tạo ${fmt(lot.kg)} kg)</span>` : ''}${lot.boxes ? ` · ${fmt(lot.boxes, 0)} thùng` : ''}${lot.maHo ? ` · hộ ${esc(lot.maHo)}` : ''}</div>
-      <div class="note">${info.stage?.last ? `Khâu ghi gần nhất: ${esc(stageName(info.stage.last.role))}, ${esc(info.stage.last.type)}, ${showT(info.stage.last.at, info.stage.last.dateOnly)}` : 'Chưa có khâu nào ghi.'}</div>
+      <div class="note">${info.stage?.last ? `Vừa qua: ${esc(stageName(info.stage.last.role))}, ${esc(info.stage.last.type)}, ${showT(info.stage.last.at, info.stage.last.dateOnly)}` : 'Chưa có khâu nào ghi.'}</div>
       ${lot.status === 'da-gop' ? '<div class="note">Thùng, lô này đã gộp vào lô lớn hơn. Vẫn ghi được cho riêng nó.</div>' : ''}
-      ${info.recent?.length > 1 ? `<ul class="recent" aria-label="Các lần ghi gần đây">${info.recent.map((r) => `<li>${showT(r.at, r.dateOnly)} · ${esc(stageName(r.role))} · ${esc(r.type)}${r.kg != null ? ` · ${fmt(r.kg)} kg` : ''}${r.confirmed ? '' : ' · chờ xác nhận'}</li>`).join('')}</ul>` : ''}` : '<div class="bar">Mất sóng: chưa kiểm tra được mã. Vẫn ghi được, app tự gửi khi có sóng.</div>'}
+      ${info.recent?.length > 1 ? `<details class="truoc"><summary>Xem các lần ghi trước</summary><ul class="recent" aria-label="Các lần ghi gần đây">${info.recent.map((r) => `<li>${showT(r.at, r.dateOnly)} · ${esc(stageName(r.role))} · ${esc(r.type)}${r.kg != null ? ` · ${fmt(r.kg)} kg` : ''}${r.confirmed ? '' : ' · chờ xác nhận'}</li>`).join('')}</ul></details>` : ''}` : '<div class="bar">Mất sóng: chưa kiểm tra được mã. Vẫn ghi được, app tự gửi khi có sóng.</div>'}
     </div>
     ${u.kind === 'admin' ? `<label class="f"><span>Ghi thay khâu</span><select id="role">${roles.map((s) => `<option value="${s.id}" ${s.id === role ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}
     <div id="batch"></div>
     <div><h3>Việc vừa làm</h3><div class="seg" id="types"></div></div>
     <form id="evf" class="home" novalidate>
       <div id="fields" class="grid"></div>
-      <label class="f"><span>Thời gian</span><input type="datetime-local" name="at" value="${localInput()}"></label>
-      <div id="loc"></div><div id="ph"></div>
-      <label class="f"><span>Ghi chú</span><textarea name="note" rows="2"></textarea></label>
+      <div id="ph"></div>
+      ${autoHtml()}
       <div id="appr"></div>
-      <button class="pri big" type="submit">Lưu</button>
+      <div class="luu"><button class="pri big" type="submit">Lưu</button></div>
     </form></div>`;
 
   let type = null, loc = null, ph = null, mw = null;
@@ -278,10 +297,11 @@ async function recordPage(code, t) {
   const drawBatch = () => {
     const el = $('#batch');
     if (!S.stage[role].batch) { el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="card white"><b>Thùng trong lần ghi này: ${codes.length}</b>
-      ${codes.length > 1 ? '<p class="note">Ghi nhiều thùng một lần: ô khối lượng, số kiện là tổng của cả chuyến.</p>' : ''}
-      <div class="lots" style="margin:8px 0">${codes.map((c) => `<div class="lot" style="cursor:default"><span class="c">${esc(labels[c] || c)}</span><span class="k">${codes.length > 1 ? `<button type="button" class="sm ghost" data-rm="${esc(c)}" aria-label="Bỏ ${esc(c)}">Bỏ</button>` : ''}</span></div>`).join('')}</div>
-      <button type="button" class="dark" id="more">${ICON.scan.replace('<svg', '<svg width="22" height="22"')} Quét thêm thùng cùng chuyến</button></div>`;
+    const nut = `<button type="button" class="${codes.length > 1 ? 'dark' : 'ghost'}" id="more">${ICON.scan.replace('<svg', '<svg width="22" height="22"')} Quét thêm thùng cùng chuyến</button>`;
+    el.innerHTML = codes.length === 1 ? nut : `<div class="card white"><b>Thùng trong lần ghi này: ${codes.length}</b>
+      <p class="note">Ghi nhiều thùng một lần: ô khối lượng, số kiện là tổng của cả chuyến.</p>
+      <div class="lots" style="margin:8px 0">${codes.map((c) => `<div class="lot" style="cursor:default"><span class="c">${esc(labels[c] || c)}</span><span class="k"><button type="button" class="sm ghost" data-rm="${esc(c)}" aria-label="Bỏ ${esc(c)}">Bỏ</button></span></div>`).join('')}</div>
+      ${nut}</div>`;
     $('#more').onclick = async () => {
       const got = await openScanner({
         title: 'Quét các thùng cùng chuyến', multi: true, hint: 'Quét lần lượt từng thùng, xong bấm Xong',
@@ -367,6 +387,7 @@ async function recordPage(code, t) {
     ph = photoWidget($('#ph'), { role, type: () => type, fields: () => def().f, form: () => fieldsEl, loc });
   };
   $('#role')?.addEventListener('change', (e) => setRole(e.target.value));
+  autoWire();
   setRole(role);
 
   $('#evf').onsubmit = async (e) => {
@@ -508,11 +529,10 @@ async function createPage(m, t) {
     ${tem ? `<div class="card">Tem <b>${esc(tem)}</b> sẽ gán vào lô này.</div>` : ''}
     <form id="cf" class="home" novalidate>
       <div id="fields" class="grid"></div>
-      <label class="f"><span>Thời gian</span><input type="datetime-local" name="at" value="${localInput()}"></label>
-      <div id="loc"></div><div id="ph"></div>
-      <label class="f"><span>Ghi chú</span><textarea name="note" rows="2"></textarea></label>
+      <div id="ph"></div>
+      ${autoHtml()}
       ${u.needsApproval ? '<div class="bar info">Phần này chờ công ty xác nhận rồi mới hiện công khai.</div>' : ''}
-      <button class="pri big" type="submit" id="save"></button>
+      <div class="luu"><button class="pri big" type="submit" id="save"></button></div>
     </form></div>`;
   const fieldsEl = $('#fields');
   let ev, loc, ph, mw;
@@ -528,6 +548,7 @@ async function createPage(m, t) {
     ph = photoWidget($('#ph'), { role, type: () => ev.name, fields: () => ev.f, form: () => fieldsEl, loc });
   };
   $('#role')?.addEventListener('change', (e) => setRole(e.target.value));
+  autoWire();
   setRole(role);
 
   $('#cf').onsubmit = async (e) => {
@@ -580,10 +601,9 @@ async function diaryPage() {
     ${u.kind === 'admin' ? '<label class="f"><span>Mã hộ <i>*</i></span><input id="maHo" autocomplete="off"></label>' : ''}
     <div class="seg" id="types"></div>
     <form id="df" class="home" novalidate><div id="fields" class="grid"></div>
-      <label class="f"><span>Thời gian ghi</span><input type="datetime-local" name="at" value="${localInput()}"></label>
-      <div id="loc"></div><div id="ph"></div>
-      <label class="f"><span>Ghi chú</span><textarea name="note" rows="2"></textarea></label>
-      <button class="pri big" type="submit">Lưu nhật ký</button></form></div>`;
+      <div id="ph"></div>
+      ${autoHtml()}
+      <div class="luu"><button class="pri big" type="submit">Lưu nhật ký</button></div></form></div>`;
   const fieldsEl = $('#fields');
   const def = () => evs.find((e) => e.name === type);
   const draw = () => {
@@ -592,6 +612,7 @@ async function diaryPage() {
     fieldsEl.innerHTML = fieldsHtml(def().f);
   };
   draw();
+  autoWire();
   const loc = locWidget($('#loc'), 'ho');
   const ph = photoWidget($('#ph'), { role: 'ho', type: () => type, fields: () => def().f, form: () => fieldsEl, loc });
   $('#df').onsubmit = async (e) => {
@@ -640,8 +661,8 @@ async function mergePage() {
       <label class="f"><span>Gộp thành</span><select name="kind"><option value="lo">Một lô hàng</option><option value="thung">Một thùng</option><option value="xuat">Một lô xuất (nhiều thùng)</option></select></label>
       <div class="grid"><label class="f"><span>Khách mua (nếu có)</span><input name="buyer"></label><label class="f"><span>Nơi đóng (nếu có)</span><input name="packer"></label>
       ${u.kind === 'admin' ? `<label class="f full"><span>Mã lô tự đặt (để trống: app tự đánh mã)</span><input name="code" autocomplete="off" placeholder="Ví dụ ${esc(S.me.codeSample || 'LO-2026-001')}"></label>` : ''}</div>
-      <div id="loc"></div>
-      <button class="pri big" type="submit">Gộp lô</button></form></div>`;
+      ${autoHtml({ at: false, note: false })}
+      <div class="luu"><button class="pri big" type="submit">Gộp lô</button></div></form></div>`;
   const loc = locWidget($('#loc'), u.role || 'vua');
   const draw = () => {
     const kg = [...picked.values()].reduce((a, l) => a + (Number(l.curKg ?? l.kg) || 0), 0);
@@ -699,8 +720,8 @@ async function packPage(m, t) {
         <label class="f"><span>Khách mua (nếu đã biết)</span><input name="buyer" autocomplete="off"></label>
         <label class="f"><span>Nơi đóng thùng</span><input name="packer" autocomplete="off" value="${esc((S.me.places || []).find((p) => p.id === u.placeId)?.name || '')}"></label>
       </div>
-      <div id="loc"></div>
-      <button class="pri big" type="submit">Tạo thùng và tem</button></form></div>`;
+      ${autoHtml({ at: false, note: false })}
+      <div class="luu"><button class="pri big" type="submit">Tạo thùng và tem</button></div></form></div>`;
   const loc = locWidget($('#loc'), u.kind === 'admin' ? 'goi' : u.role);
   const draw = () => {
     $('#olist').innerHTML = open.length ? `<h3>Lô đang chờ đóng thùng</h3><div class="lots">${open.map((l) => `<button type="button" class="lot ${picked.has(l.id) ? 'sel' : ''}" data-id="${esc(l.id)}" aria-pressed="${picked.has(l.id)}">

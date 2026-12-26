@@ -151,6 +151,7 @@ export function ask(label, { value = '', placeholder = '', okText = 'Đồng ý'
 }
 
 export const ICON = {
+  cam: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>',
   scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
@@ -161,6 +162,9 @@ export const ICON = {
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v6H7z"/></svg>',
   crab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><ellipse cx="12" cy="14" rx="6" ry="4.5"/><path d="M6 12C3 11 2.5 7 4 5M18 12c3-1 3.5-5 2-7M7 18l-2 2M17 18l2 2M9 9.8V8M15 9.8V8"/></svg>',
 };
+
+// Máy cầm tay (điện thoại, máy tính bảng) hay máy tính có chuột.
+export const tayCam = () => matchMedia('(pointer: coarse)').matches;
 
 // ---------- khâu, quyền ----------
 export const stageName = (id) => S.stage[id]?.name || id || '';
@@ -450,6 +454,24 @@ export function fillValues(root, fields, values) {
   return keys;
 }
 
+// ---------- phần app tự ghi: giờ, vị trí; kèm ô ghi chú. Gom vào một dòng, cần sửa mới bấm mở ----------
+export function autoHtml({ at = true, note = true } = {}) {
+  return `<details class="more auto" id="auto"><summary><span><b>${at ? '<span data-tom="at"></span>' : 'Vị trí'}</b> · <span data-tom="loc">Đang lấy vị trí…</span><small>${note ? 'App tự ghi. Bấm để sửa hoặc thêm ghi chú' : 'App tự ghi. Bấm để sửa'}</small></span></summary>
+    <div class="autoin">${at ? `<label class="f"><span>Thời gian</span><input type="datetime-local" name="at" value="${localInput()}"></label>` : ''}
+    <div id="loc"></div>
+    ${note ? '<label class="f"><span>Ghi chú</span><textarea name="note" rows="2"></textarea></label>' : ''}</div></details>`;
+}
+export function autoWire(root = document) {
+  const at = root.querySelector('#auto [name="at"]'), tom = root.querySelector('[data-tom="at"]');
+  if (!at) return;
+  const ve = () => {
+    const [d, h] = String(at.value || localInput()).split('T');
+    tom.textContent = `${h.slice(0, 5)} ${d === localInput().slice(0, 10) ? 'hôm nay' : 'ngày ' + d.split('-').reverse().join('/')}`;
+  };
+  at.addEventListener('input', ve);
+  ve();
+}
+
 // ---------- vị trí ----------
 export function locWidget(el, role) {
   const st = { lat: null, lng: null, acc: null, gps: null, placeId: '' };
@@ -461,27 +483,35 @@ export function locWidget(el, role) {
       <div class="acts"><button type="button" class="sm" data-l="retry">Lấy lại vị trí</button>
       ${places.length ? `<select data-l="pick" aria-label="Chọn điểm đã đăng ký" style="flex:1;min-width:200px"><option value="">Chọn điểm đã đăng ký…</option>${places.map((p) => `<option value="${esc(p.id)}" ${st.placeId === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.code)}</option>`).join('')}</select>` : ''}</div></div>`;
   };
-  const say = (m) => { msg = m; draw(); };
+  // tom: câu ngắn hiện ở dòng thu gọn; thieu: chưa có vị trí nào, cần người dùng bấm vào.
+  const tomEl = el.closest('details')?.querySelector('[data-tom="loc"]');
+  const say = (m, tom, thieu = false) => {
+    msg = m; draw();
+    if (tomEl) { tomEl.textContent = tom; tomEl.classList.toggle('thieu', thieu); }
+  };
+  const ten = () => { const p = nearestPlace(st.lat, st.lng, role); return p ? `gần ${p.name}` : 'đã có vị trí'; };
   const near = () => {
     const p = nearestPlace(st.lat, st.lng, role);
     return p ? ` Gần ${esc(p.name)} (mã địa điểm ${esc(p.code)}).` : ' Chưa gần điểm đăng ký nào.';
   };
   st.get = () => {
-    if (!navigator.geolocation) { say(fallbackMsg('Máy không có định vị.')); return; }
-    say('Đang lấy vị trí…');
+    if (!navigator.geolocation) { say(fallbackMsg('Máy không có định vị.'), ...hut()); return; }
+    say('Đang lấy vị trí…', 'Đang lấy vị trí…');
     navigator.geolocation.getCurrentPosition((p) => {
       st.lat = p.coords.latitude; st.lng = p.coords.longitude; st.acc = Math.round(p.coords.accuracy); st.gps = 'thiet-bi';
-      say(`Đã lấy vị trí điện thoại${st.acc ? ` (sai số khoảng ${st.acc} m)` : ''}.${near()}`);
+      say(`Đã lấy vị trí điện thoại${st.acc ? ` (sai số khoảng ${st.acc} m)` : ''}.${near()}`, ten());
     }, (e) => {
       if (st.gps === 'anh') return;
-      say(fallbackMsg(e.code === 1 ? 'Chưa cho phép lấy vị trí.' : 'Chưa lấy được vị trí.'));
+      if (st.placeId) return;
+      say(fallbackMsg(e.code === 1 ? 'Chưa cho phép lấy vị trí.' : 'Chưa lấy được vị trí.'), ...hut());
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
   };
   const fallbackMsg = (why) => `${why} ${mine ? `Sẽ dùng điểm đăng ký của bạn: ${esc(mine.name)}.` : 'Bật định vị rồi bấm Lấy lại, hoặc chọn điểm đã đăng ký.'}`;
+  const hut = () => (mine ? [`tại ${mine.name}`] : ['chưa có vị trí, bấm vào đây', true]);
   st.fromPhoto = (lat, lng) => {
     if (st.gps === 'thiet-bi') return;
     st.lat = lat; st.lng = lng; st.acc = null; st.gps = 'anh';
-    say(`Lấy vị trí từ ảnh vừa chụp.${near()}`);
+    say(`Lấy vị trí từ ảnh vừa chụp.${near()}`, ten());
   };
   st.body = () => ({ lat: st.lat, lng: st.lng, acc: st.acc, gps: st.gps, placeId: st.placeId || undefined });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-l="retry"]')) st.get(); });
@@ -489,7 +519,7 @@ export function locWidget(el, role) {
     if (!e.target.matches('[data-l="pick"]')) return;
     st.placeId = e.target.value;
     const p = places.find((x) => x.id === st.placeId);
-    say(p ? `Đã chọn điểm ${esc(p.name)} (mã địa điểm ${esc(p.code)}).` : 'Đã bỏ chọn điểm.');
+    say(p ? `Đã chọn điểm ${esc(p.name)} (mã địa điểm ${esc(p.code)}).` : 'Đã bỏ chọn điểm.', ...(p ? [`tại ${p.name}`] : st.lat != null ? [ten()] : hut()));
   });
   draw();
   st.get();
@@ -523,12 +553,10 @@ export async function shrink(file, max = 1600) {
 export function photoWidget(el, { role, type, fields, form, loc, ocr = true }) {
   const st = { ids: [], blobs: [], ocrKeys: [] };
   const canOcr = ocr && S.me.ocr;
-  el.innerHTML = `<div class="card white"><b>Ảnh chứng từ, hàng hóa</b>
-    <p class="note">Chụp phiếu cân, biên bản, nhãn thùng.${canOcr ? ' AI đọc chữ và điền sẵn, bạn chỉ cần kiểm tra.' : ''}</p>
-    <div class="thumbs"></div>
-    <div class="acts" style="margin-top:8px"><label class="btn pick">Chụp ảnh<input type="file" accept="image/*" capture="environment"></label>
-    ${canOcr ? '<span class="chips"><label><input type="checkbox" data-p="ocr" checked>AI điền sẵn</label></span>' : ''}</div>
-    <p class="note" data-p="msg" aria-live="polite"></p></div>`;
+  el.innerHTML = `<div class="phbox"><label class="btn pick">${ICON.cam}${tayCam() ? 'Chụp ảnh' : 'Thêm ảnh'}<input type="file" accept="image/*" capture="environment"></label>
+    <span class="note" data-p="msg" aria-live="polite">Phiếu cân, biên bản, nhãn thùng.${canOcr ? ' AI đọc chữ, điền sẵn; bạn kiểm tra lại.' : ' Không có cũng được.'}</span>
+    ${canOcr ? '<span class="chips"><label><input type="checkbox" data-p="ocr" checked>AI điền sẵn</label></span>' : ''}
+    <div class="thumbs"></div></div>`;
   const msg = (t) => { el.querySelector('[data-p="msg"]').textContent = t; };
   el.querySelector('input[type=file]').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];

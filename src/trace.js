@@ -1,5 +1,5 @@
 // Truy vết lô: cây cha con, hành trình, đối chiếu, trang công khai, tệp nạp cổng.
-import { all, one, lotRow, eventRow, placeRow, getSettings } from './db.js';
+import { all, one, lotRow, eventRow, placeRow, getSettings, KHUC } from './db.js';
 import { STAGES, STAGE, stageName, fieldLabel, isPublicField, isPrivateField, BIZSTEP, evDef, KIEM_SOAT, SUA_KG } from './stages.js';
 import { fmtNum, num, nowIso } from './util.js';
 
@@ -37,8 +37,8 @@ export function lotsByIds(ids) {
   if (!ids.length) return {};
   const out = {};
   // Chia nhỏ để không vượt giới hạn tham số của SQLite.
-  for (let i = 0; i < ids.length; i += 500) {
-    const part = ids.slice(i, i + 500);
+  for (let i = 0; i < ids.length; i += KHUC) {
+    const part = ids.slice(i, i + KHUC);
     for (const r of all(`SELECT * FROM lots WHERE id IN (${part.map(() => '?').join(',')})`, ...part)) out[r.id] = lotRow(r);
   }
   return out;
@@ -46,8 +46,8 @@ export function lotsByIds(ids) {
 export function eventsOf(ids, { includeVoid = false } = {}) {
   if (!ids.length) return [];
   const out = [];
-  for (let i = 0; i < ids.length; i += 500) {
-    const part = ids.slice(i, i + 500);
+  for (let i = 0; i < ids.length; i += KHUC) {
+    const part = ids.slice(i, i + KHUC);
     out.push(...all(`SELECT rowid AS seq_, * FROM events WHERE lot_id IN (${part.map(() => '?').join(',')})${includeVoid ? '' : ' AND void=0'}`, ...part).map((r) => ({ ...eventRow(r), seq: r.seq_ })));
   }
   // Cùng giờ thì theo thứ tự lưu, để kết quả luôn ổn định.

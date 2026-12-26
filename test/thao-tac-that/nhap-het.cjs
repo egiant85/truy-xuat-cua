@@ -59,6 +59,11 @@ async function openCode(p, code) {
   await p.waitForSelector('#types button');
 }
 // Điền một ô: ô chọn thì bấm vào lựa chọn, ô chữ, số, ngày thì gõ. Ô nằm trong "Ghi thêm" thì mở mục đó trước.
+// Ô ghi chú nằm trong dòng "App tự ghi": bấm mở rồi mới gõ, như người dùng.
+async function ghiChu(p, root, chu) {
+  if (!(await p.locator(`${root} #auto`).getAttribute('open').then((v) => v !== null))) await p.click(`${root} #auto > summary`);
+  await p.fill(`${root} [name=note]`, chu);
+}
 async function fillOne(p, k, v, root = '#fields') {
   const closed = p.locator(`${root} details.more:not([open])`).filter({ has: p.locator(`[data-k="${k}"]`) });
   if (await closed.count()) await closed.locator('summary').click();
@@ -195,7 +200,7 @@ async function fillMoney(p, ev, role, kg) {
     for (const { f, v } of fields) await fillOne(p, f.k, v);
     const money = await fillMoney(p, ev, role, kg);
     const note = `Ghi chú thử: ${ev.name}`;
-    await p.fill('#evf [name=note]', note);
+    await ghiChu(p, '#evf', note);
     // Mọi ô của việc đều phải có mặt trên màn hình và đang mang đúng giá trị vừa gõ.
     for (const { f, v } of fields) {
       const got = f.type === 's' ? await p.locator(`#fields input[name="${f.k}"]:checked`).getAttribute('value') : await p.inputValue(`#fields [name="${f.k}"]`);
@@ -215,7 +220,7 @@ async function fillMoney(p, ev, role, kg) {
     for (const { f, v } of fields) await fillOne(p, f.k, v);
     const money = await fillMoney(p, ev, role, kg);
     const note = `Ghi chú thử: ${ev.name}`;
-    await p.fill('#cf [name=note]', note);
+    await ghiChu(p, '#cf', note);
     if (shot) await p.screenshot({ path: SH + shot, fullPage: true });
     const r = await save(p, '#save');
     const code = flat(await p.innerText('.card.white .big'));
@@ -253,7 +258,7 @@ async function fillMoney(p, ev, role, kg) {
       const { fields } = build(ev, { kgNew: 0 });
       for (const { f, v } of fields) await fillOne(p, f.k, v);
       const note = `Ghi chú thử: ${ev.name}`;
-      await p.fill('#df [name=note]', note);
+      await ghiChu(p, '#df', note);
       await save(p, '#df button[type=submit]');
       await confirmAll();
       ev.__typed = { fields, note };
@@ -267,7 +272,7 @@ async function fillMoney(p, ev, role, kg) {
     const { fields } = build(ev, { kgNew: 12.5, skip: ['maHo'] });
     for (const { f, v } of fields) await fillOne(p, f.k, v);
     const note = 'Ghi chú thử: Thu hoạch';
-    await p.fill('#cf [name=note]', note);
+    await ghiChu(p, '#cf', note);
     await p.screenshot({ path: SH + 'n1-ho-thu-hoach-du-o.png', fullPage: true });
     await save(p, '#save');
     await confirmAll();

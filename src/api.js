@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { config } from './config.js';
-import { one, all, run, insert, update, tx, audit, getSettings, saveSettings, lotRow, eventRow, placeRow, tagRow, DEFAULT_SETTINGS, codePrefix, codePatternError, codeSample, DEFAULT_CODE_PATTERN } from './db.js';
+import { one, all, run, insert, update, tx, audit, nhoTam, getSettings, saveSettings, lotRow, eventRow, placeRow, tagRow, DEFAULT_SETTINGS, codePrefix, codePatternError, codeSample, DEFAULT_CODE_PATTERN } from './db.js';
 import { needLogin, needAdmin, login, endSession, publicUser, makeLinkToken, linkUrl, defaultNeedsApproval } from './auth.js';
 import { publicStages, STAGE, stageName, evDef, LY_DO_GIAM, LY_DO_TANG } from './stages.js';
 import { resolveCode, stageInfo, lotDetail, bundle, toCsv, warningsOf, publicView, ancestors, descendants, lotsByIds, eventsOf } from './trace.js';
@@ -24,6 +24,8 @@ const wrap = (fn) => async (req, res, next) => {
   }
 };
 const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
+// Điều kiện "cột có chứa chữ cần tìm", không phân biệt chữ hoa, chữ thường (chữ cái không dấu).
+const co = (cot) => `instr(upper(${cot}), upper(?)) > 0`;
 
 export function apiRouter() {
   const r = express.Router();
@@ -75,12 +77,12 @@ export function apiRouter() {
     const lim = Math.min(500, Number(req.query.limit) || 100);
     let rows;
     if (req.user.kind !== 'admin') {
-      rows = all(`SELECT DISTINCT l.* FROM lots l JOIN events e ON e.lot_id=l.id WHERE e.by_user=? ${q ? 'AND l.code LIKE ?' : ''} ORDER BY l.updated_at DESC LIMIT ?`, ...[req.user.id, ...(q ? [`%${q}%`] : []), lim]);
+      rows = all(`SELECT DISTINCT l.* FROM lots l JOIN events e ON e.lot_id=l.id WHERE e.by_user=? ${q ? `AND ${co('l.code')}` : ''} ORDER BY l.updated_at DESC LIMIT ?`, ...[req.user.id, ...(q ? [q] : []), lim]);
     } else {
       const st = s(req.query.status);
       const kind = s(req.query.kind);
       const cond = [], args = [];
-      if (q) { cond.push('(code LIKE ? OR ma_ho LIKE ? OR buyer LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${s(req.query.q)}%`); }
+      if (q) { cond.push(`(${co('code')} OR ${co('ma_ho')} OR ${co('buyer')})`); args.push(q, q, s(req.query.q)); }
       if (st === 'active') cond.push("status='dang-theo-doi'"); else if (st) { cond.push('status=?'); args.push(st); }
       if (kind) { cond.push('kind=?'); args.push(kind); }
       rows = all(`SELECT * FROM lots ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY updated_at DESC LIMIT ?`, ...args, lim);
@@ -143,7 +145,7 @@ export function apiRouter() {
   // ---------- tiền hàng, công nợ, bảng giá ----------
   const day = (v) => (/^\d{4}-\d\d-\d\d$/.test(v || '') ? v : '');
   const moneyQuery = (q) => ({ status: s(q.status, 10), q: s(q.q, 80), from: day(q.from) ? day(q.from) + 'T00:00:00+07:00' : '', to: day(q.to) ? day(q.to) + 'T23:59:59+07:00' : '' });
-  r.get('/money', needAdmin, wrap((req, res) => res.json({ ...moneyRows(moneyQuery(req.query)), currencies: currencies(), events: moneyEvents() })));
+  r.get('/money', needAdmin, wrap((req, res) => res.json({ ...nhoTam('tien ' + JSON.stringify(moneyQuery(req.query)), () => moneyRows(moneyQuery(req.query))), currencies: currencies(), events: moneyEvents() })));
   r.get('/money/mine', wrap((req, res) => res.json(moneyRows({ byUser: req.user.id, status: s(req.query.status, 10), limit: 200 }))));
   r.get('/money.xlsx', needAdmin, wrap(async (req, res) => sendXlsx(res, `cong-no-${todayYmd()}.xlsx`, await moneyXlsx(moneyQuery(req.query)))));
   r.post('/money/pay-many', needAdmin, wrap((req, res) => res.json(payMany((req.body?.grps || []).slice(0, 500).map((g) => s(g, 80)), req.body || {}, req.user))));
@@ -183,7 +185,7 @@ export function apiRouter() {
     const c = one(`SELECT COUNT(*) total, SUM(lot_id IS NULL) blank, SUM(lot_id IS NOT NULL) used, SUM(printed) printed, SUM(scans>0) scanned, SUM(last_scan>=?) recent FROM tags`, nowIso(new Date(Date.now() - 30 * 864e5)));
     const batches = all(`SELECT batch, COUNT(*) n, SUM(lot_id IS NOT NULL) used, SUM(printed) printed, SUM(scans>0) scanned, MIN(created_at) created FROM tags GROUP BY batch ORDER BY created DESC LIMIT 200`);
     const q = s(req.query.q).toUpperCase();
-    const list = all(`SELECT t.*, l.code AS lot_code FROM tags t LEFT JOIN lots l ON l.id=t.lot_id ${q ? 'WHERE t.code LIKE ? OR t.batch LIKE ?' : ''} ORDER BY t.created_at DESC LIMIT 300`, ...(q ? [`%${q}%`, `%${s(req.query.q)}%`] : []));
+    const list = all(`SELECT t.*, l.code AS lot_code FROM tags t LEFT JOIN lots l ON l.id=t.lot_id ${q ? `WHERE ${co('t.code')} OR ${co('t.batch')}` : ''} ORDER BY t.created_at DESC LIMIT 300`, ...(q ? [q, s(req.query.q)] : []));
     res.json({ counts: c, batches, tags: list.map((t) => ({ ...tagRow(t), lotCode: t.lot_code })) });
   }));
   r.post('/tags/batch', needAdmin, wrap((req, res) => res.json(createTagBatch(req.body || {}, req.user))));
@@ -217,7 +219,7 @@ export function apiRouter() {
   }));
 
   // ---------- tổng quan ----------
-  r.get('/dashboard', needAdmin, wrap((req, res) => {
+  r.get('/dashboard', needAdmin, wrap((req, res) => res.json(nhoTam('tong-quan', () => {
     const active = all("SELECT * FROM lots WHERE status='dang-theo-doi' ORDER BY updated_at DESC LIMIT 300").map(lotRow);
     const S = getSettings();
     const byStage = {};
@@ -238,17 +240,18 @@ export function apiRouter() {
     if (!S.company) missing.push('Tên cơ sở (công ty)');
     if (!S.address) missing.push('Địa chỉ cơ sở');
     if (!S.productPhoto) missing.push('Ảnh sản phẩm');
-    res.json({
+    return {
       figures: { lots: active.length, kg: active.reduce((a, l) => a + (num(l.kg) || 0), 0), hos, warns: warns.length, todayEvents: todayN, pending },
       byStage, lots: list.slice(0, 100), warnings: warns.slice(0, 40), setupMissing: missing,
-    });
-  }));
+    };
+  }))));
 
   // ---------- kiểm soát sản lượng (công ty chủ chuỗi) ----------
   r.get('/kiem-soat', needAdmin, wrap((req, res) => {
     const d = defaultRange();
     const from = day(req.query.from) || d.from, to = day(req.query.to) || d.to;
-    res.json(controlReport({ from: from + 'T00:00:00+07:00', to: to + 'T23:59:59+07:00', q: s(req.query.q, 60), lotId: s(req.query.lot, 64) }));
+    const hoi = { from: from + 'T00:00:00+07:00', to: to + 'T23:59:59+07:00', q: s(req.query.q, 60), lotId: s(req.query.lot, 64) };
+    res.json(nhoTam('kiem-soat ' + JSON.stringify(hoi), () => controlReport(hoi)));
   }));
   r.post('/kiem-soat/:lotId', needAdmin, wrap((req, res) => res.json(controlSign(req.params.lotId, req.body || {}, req.user))));
 

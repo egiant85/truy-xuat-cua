@@ -6,6 +6,8 @@ import { config } from './config.js';
 import { nowIso, parseJson, randCode, ymd6, todayYmd } from './util.js';
 
 let db;
+// Số mã tối đa trong một câu "IN (...)". SQLite trên đám mây chỉ nhận 100 tham số một câu.
+export const KHUC = 90;
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -102,6 +104,7 @@ CREATE TABLE IF NOT EXISTS audit (
 CREATE INDEX IF NOT EXISTS ix_events_lot ON events(lot_id);
 CREATE INDEX IF NOT EXISTS ix_events_maho ON events(ma_ho);
 CREATE INDEX IF NOT EXISTS ix_events_pending ON events(confirmed, void);
+CREATE INDEX IF NOT EXISTS ix_events_at ON events(at);
 CREATE INDEX IF NOT EXISTS ix_links_child ON lot_links(child);
 CREATE INDEX IF NOT EXISTS ix_tags_lot ON tags(lot_id);
 CREATE INDEX IF NOT EXISTS ix_tags_batch ON tags(batch);
@@ -201,11 +204,30 @@ function migrate() {
 
 export const one = (sql, ...a) => db.prepare(sql).get(...a) || null;
 export const all = (sql, ...a) => db.prepare(sql).all(...a);
-export const run = (sql, ...a) => db.prepare(sql).run(...a);
+export const run = (sql, ...a) => {
+  // Phiên đăng nhập, sổ theo dõi thao tác, số lần quét tem không làm đổi các trang tổng hợp.
+  if (!/\b(sessions|audit|\w*scans)\b/.test(sql)) lanDoi++;
+  return db.prepare(sql).run(...a);
+};
+
+// Nhớ tạm kết quả các trang tổng hợp (Tổng quan, Sổ tiền, Kiểm soát): mở lại khi chưa ai ghi gì thêm thì không phải
+// đọc lại cả kho. Có lần ghi mới là tính lại ngay. Quá 10 phút cũng tính lại, vì có cảnh báo tính theo giờ.
+let lanDoi = 0;
+const nho = new Map();
+export function nhoTam(khoa, tinh) {
+  const cu = nho.get(khoa);
+  if (cu && cu.db === db && cu.lanDoi === lanDoi && Date.now() - cu.luc < 600e3) return cu.kq;
+  const truoc = lanDoi, kq = tinh();
+  if (nho.size > 40) nho.clear();
+  nho.set(khoa, { db, lanDoi: truoc, luc: Date.now(), kq });
+  return kq;
+}
 
 let depth = 0;
 export function tx(fn) {
   if (depth > 0) return fn();
+  // Máy chủ đám mây (dam-may/) tự giữ giao dịch, không nhận lệnh BEGIN, COMMIT.
+  if (db.giaoDich) { depth++; try { return db.giaoDich(fn); } finally { depth--; } }
   depth++;
   db.exec('BEGIN IMMEDIATE');
   try {

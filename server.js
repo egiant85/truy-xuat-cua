@@ -5,6 +5,7 @@ import { config } from './src/config.js';
 import { openDb } from './src/db.js';
 import { ensureAdmin, loadUser, csrf, linkLogin } from './src/auth.js';
 import { apiRouter, pageRoutes } from './src/api.js';
+import { TIEU_DE } from './src/tieu-de.js';
 
 export function createApp({ dbFile } = {}) {
   openDb(dbFile);
@@ -13,10 +14,7 @@ export function createApp({ dbFile } = {}) {
   if (config.trustProxy) app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    for (const [k, v] of Object.entries(TIEU_DE)) res.setHeader(k, v);
     next();
   });
   app.use(loadUser);

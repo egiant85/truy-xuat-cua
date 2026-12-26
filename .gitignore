@@ -12,3 +12,7 @@ ban-thu-claude/trang-android/
 ban-thu-android/dung/
 *.jks
 *.keystore
+dam-may/ra/
+dam-may/.wrangler/
+dam-may/kiem/ket-qua/
+.dev.vars

@@ -1,13 +1,13 @@
 // Sổ kiểm soát sản lượng của công ty chủ chuỗi.
 // Gom các lô có liên kết cha con thành từng chuỗi hàng, so khối lượng mua vào với khối lượng
 // hiện còn (hoặc đã giao), chỉ ra từng điểm chênh: lần cân lại, hàng loại ra, đóng thùng thiếu.
-import { all, getSettings, lotRow, eventRow } from './db.js';
+import { all, getSettings, lotRow, eventRow, KHUC } from './db.js';
 import { STAGES, STAGE, stageName, evDef, KIEM_SOAT, LY_DO_CHUA_RO } from './stages.js';
 import { num, round, nowIso } from './util.js';
 
 const STAGE_IX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]));
 const isSale = (e) => evDef(e.role, e.type)?.money?.side === 'ban';
-const inChunks = (ids, fn) => { const out = []; for (let i = 0; i < ids.length; i += 500) out.push(...fn(ids.slice(i, i + 500))); return out; };
+const inChunks = (ids, fn) => { const out = []; for (let i = 0; i < ids.length; i += KHUC) out.push(...fn(ids.slice(i, i + KHUC))); return out; };
 
 export function controlReport({ from = '', to = '', q = '', lotId = '' } = {}) {
   const S = getSettings();

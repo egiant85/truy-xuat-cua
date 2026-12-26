@@ -162,6 +162,47 @@ TXC_KHOA=/duong/dan/truy-xuat-cua.jks TXC_KHOA_MK='mat-khau' npm run apk
 
 Khóa ký không nằm trong kho mã; chủ dự án giữ. Bản mới phải ký bằng đúng khóa cũ và tăng số `PHIEN_BAN` trong `ban-thu-android/dung-apk.mjs`, nếu không điện thoại không cho cài đè, phải gỡ bản cũ và mất dữ liệu trong app.
 
+## Máy chủ đám mây (một dữ liệu chung cho mọi máy)
+
+Thư mục `dam-may/` gói đúng app thật (`src/`, `public/`) thành một máy chủ chạy trên Cloudflare: một cơ sở dữ liệu SQLite chung, một địa chỉ https. Điện thoại mở link, app đưa ra màn hình chính và máy tính đều vào cùng địa chỉ đó nên dữ liệu và tính năng giống nhau: quét QR, chụp ảnh, in tem, in biểu mẫu, tải Excel.
+
+Thử tại chỗ (mở `http://localhost:3100`, tài khoản admin / matkhau-thu-123):
+
+```bash
+npm install --prefix dam-may
+```
+
+```bash
+npm run may:thu
+```
+
+Chạy toàn bộ kiểm thử của app trên bản đám mây:
+
+```bash
+npm run may:kiem
+```
+
+Đưa lên thật (cần tài khoản Cloudflare của chủ dự án; đặt mật khẩu quản trị trước khi gửi địa chỉ cho ai):
+
+```bash
+npm run may:dung
+```
+
+```bash
+npx --prefix dam-may wrangler deploy --config dam-may/wrangler.jsonc
+```
+
+```bash
+npx --prefix dam-may wrangler secret put ADMIN_PASSWORD --config dam-may/wrangler.jsonc
+```
+
+Điều cần biết:
+
+- Mức miễn phí của Cloudflare (tra ngày 26/12/2026): 100.000 lượt gọi, 5 triệu dòng đọc, 100.000 dòng ghi mỗi ngày; vượt mức thì app dừng tới khi sang ngày mới. Đo tại chỗ: lưu một phiếu ngày 12 hộ, 12 thùng tốn khoảng 435 dòng ghi; quét một mã khoảng 50 dòng đọc; mở Tổng quan khi đã có 150 ngày dữ liệu khoảng 62.000 dòng đọc. Ba trang Tổng quan, Tiền hàng, Kiểm soát nhớ tạm kết quả tới lần ghi kế tiếp để đỡ tốn.
+- Địa chỉ in vào mã QR trên tem. Đổi địa chỉ thì tem đã in không quét được bằng máy ảnh thường, nên chọn tên miền cố định trước khi in tem thật.
+- Dữ liệu nằm trên máy chủ ở nước ngoài. Trước khi nhập tên người thật phải xem quy định chuyển dữ liệu cá nhân ra nước ngoài (Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15, Điều 20; mới đọc qua bài tóm tắt, cần đối chiếu bản gốc). Muốn dữ liệu ở trong nước thì thuê máy chủ tại Việt Nam, xem mục "Chạy thật".
+- Chưa đưa lên Cloudflare lần nào; mới chạy tại chỗ bằng đúng bộ máy của họ (workerd).
+
 ## Chạy thật
 
 1. Thuê một máy chủ (VPS) chạy Linux hoặc dùng dịch vụ chạy ứng dụng Node.js, có ổ đĩa lưu lâu dài cho thư mục `data`.
@@ -216,15 +257,17 @@ public/                giao diện điện thoại và trang quản lý (app.js,
 src/du-lieu-thu.js     bộ dữ liệu giả (có giá và tiền hàng mẫu), dùng chung cho lệnh demo và bản chạy thử
 scripts/du-lieu-thu.js tạo dữ liệu giả để xem: gọi bộ dữ liệu ở trên
 test/                  kiểm thử tự động (app.test.js, tien.test.js, tinh-huong.test.js: 439 tình huống ở từng khâu)
-test/thao-tac-that/    kịch bản thao tác như người dùng thật, chạy bằng trình duyệt (kich-ban.cjs, kiem-soat.cjs, nhap-het.cjs, camera.cjs)
+test/thao-tac-that/    kịch bản thao tác như người dùng thật, chạy bằng trình duyệt (kich-ban.cjs, kiem-soat.cjs, nhap-het.cjs, camera.cjs, moi-may.cjs)
 docs/                  đặc tả, mô hình dữ liệu, căn cứ pháp lý, hướng dẫn từng khâu, đối chiếu chức năng, báo cáo thử nghiệm, bảng tình huống
 nguyen-mau/index.html  bản chạy thử cũ (chỉ để đối chiếu giao diện)
 ban-thu-claude/        bản chạy thử trong Claude: lớp thay máy chủ (may-chu/), lớp thay trình duyệt (giao-dien/), tệp dựng (dung.mjs), kiểm thử (kiem/)
+ban-thu-android/       vỏ app Android của bản thử
+dam-may/               app thật gói để chạy trên Cloudflare: máy chủ (may-chu.js), lớp thay SQLite và tệp (lop/), tệp dựng, kiểm thử
 ```
 
 ## Giới hạn hiện tại
 
-- App thật chưa được đưa lên máy chủ nào. Hiện chỉ có bản chạy thử trong Claude, với các điểm khác ghi ở mục "Bản chạy thử trong Claude".
+- App thật chưa được đưa lên máy chủ nào (bản đám mây đã sẵn sàng, chờ tài khoản). Hiện chỉ có bản chạy thử trong Claude, với các điểm khác ghi ở mục "Bản chạy thử trong Claude".
 - Chưa kết nối cổng truy xuất quốc gia: chưa có tài liệu kết nối công khai cho doanh nghiệp. App xuất tệp để doanh nghiệp tự nạp. App không tự đăng ký tài khoản hay nộp gì lên cổng nhà nước.
 - Đường dẫn riêng là chìa khóa: ai cầm đường dẫn là ghi được dưới tên người đó. Lộ thì bấm Đổi đường dẫn ở mục Người dùng.
 - Một số máy không cho dùng máy ảnh trong trình duyệt bên trong Zalo; khi đó mở đường dẫn bằng Chrome hoặc Safari.

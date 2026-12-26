@@ -1,0 +1,14 @@
+{
+  "name": "truy-xuat-cua-dam-may",
+  "private": true,
+  "type": "module",
+  "description": "Đưa app truy xuất cua lên máy chủ đám mây Cloudflare (một dữ liệu chung cho điện thoại, máy tính)",
+  "scripts": {
+    "dung": "node dung.mjs",
+    "kiem": "node kiem/chay.mjs",
+    "chay-thu": "node kiem/chay-thu.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

@@ -322,3 +322,18 @@ test('tắt người dùng thì đường dẫn hết hiệu lực', async () =>
   const o = await new Client().openLink(u.link);
   assert.equal(o.status, 404);
 });
+
+test('trang tổng hợp nhớ tạm kết quả nhưng có lần ghi mới là đổi ngay', async () => {
+  const xem = async () => [await admin.get('/api/dashboard'), await admin.get('/api/money'), await admin.get('/api/kiem-soat')].map((r) => { assert.equal(r.status, 200); return r.data; });
+  const a = await xem(), b = await xem();
+  assert.deepEqual(b, a, 'chưa ai ghi gì thì kết quả y nguyên');
+  const r = await admin.post('/api/lots', { role: 'lai', event: { type: 'Mua tại ao', data: { tuHo: 'H77', kg: '40', gia: '300000', traNgay: 'no' } } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const c = await xem();
+  assert.equal(c[0].figures.lots, a[0].figures.lots + 1);
+  assert.equal(c[1].rows.length, a[1].rows.length + 1);
+  assert.notDeepEqual(c[2], a[2]);
+  // Người ngoài và người ở khâu vẫn không xem được bản nhớ tạm.
+  assert.notEqual((await new Client().get('/api/dashboard')).status, 200);
+  assert.equal((await users.xe.get('/api/money')).status, 403);
+});

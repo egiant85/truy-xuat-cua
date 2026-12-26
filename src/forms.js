@@ -3,7 +3,7 @@
 // Đây là MẪU CHUNG của app, chưa phải mẫu do cơ quan nhà nước ban hành hay mẫu riêng của công ty.
 // Khi công ty có mẫu riêng thì sửa bố cục trong tệp này cho khớp.
 // Biểu mẫu không in giá mua bán, không in họ tên hộ nuôi (cột họ tên để trống cho ghi tay).
-import { all, one, lotRow, getSettings } from './db.js';
+import { all, one, lotRow, getSettings, KHUC } from './db.js';
 import { ancestors, descendants, lotsByIds, eventsOf } from './trace.js';
 import { stageName, evDef, fieldLabel, isPrivateField, KIEM_SOAT, SUA_KG, SYSTEM_TYPES } from './stages.js';
 import { curKg } from './service.js';
@@ -94,7 +94,7 @@ function fractions(target, ids, lots) {
   };
   return frac;
 }
-function chunked(ids, fn) { const out = []; for (let i = 0; i < ids.length; i += 400) out.push(...fn(ids.slice(i, i + 400))); return out; }
+function chunked(ids, fn) { const out = []; for (let i = 0; i < ids.length; i += KHUC) out.push(...fn(ids.slice(i, i + KHUC))); return out; }
 
 function loadLot(lotId) {
   const l = lotRow(one('SELECT * FROM lots WHERE id=?', String(lotId || '')));

@@ -52,7 +52,7 @@ async function toastOf(p, act) {
   await p.evaluate(() => { document.querySelector('#toast').style.display = 'none'; });
   return t;
 }
-async function gps(p) { await p.waitForSelector('#loc p:has-text("Đã lấy vị trí")', { timeout: 8000 }); }
+async function gps(p) { await p.waitForSelector('#loc p:has-text("Đã lấy vị trí")', { timeout: 8000, state: 'attached' }); }
 // Gõ mã ở trang chính (thay cho quét camera).
 async function openCode(p, code) {
   await p.goto(B + '/app');

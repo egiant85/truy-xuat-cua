@@ -26,7 +26,7 @@ function taoReq(vao) {
   return {
     method: String(vao.method || 'GET').toUpperCase(), url: u.pathname + u.search, originalUrl: u.pathname + u.search,
     path: u.pathname, baseUrl: '', query, params: {}, headers, body: undefined, tho: vao.body ?? null,
-    ip: 'trong-trang', secure: true, user: null,
+    ip: vao.ip || 'trong-trang', secure: true, user: null,
     get(ten) { return headers[String(ten).toLowerCase()]; },
   };
 }

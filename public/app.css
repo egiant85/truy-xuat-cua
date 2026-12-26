@@ -239,3 +239,30 @@ details.more[open]>summary::before{content:"–"}
 .ks tr.hot td:first-child{box-shadow:inset 4px 0 0 var(--acc2)}
 .ks .sub{font-size:13px;color:var(--mute)}
 .scroll{overflow-x:auto}
+
+/* Màn hình ghi: phần app tự ghi (giờ, vị trí) còn một dòng, ảnh một dòng, nút Lưu luôn thấy ở đáy màn hình */
+details.auto{border-style:solid;background:#fff}
+details.auto>summary{color:var(--ink);font-weight:400;padding:8px 0;line-height:1.35}
+details.auto>summary::before{content:"✓";color:var(--ok);font-weight:800;font-size:20px;flex:none}
+details.auto[open]>summary::before{content:"–";color:var(--deep)}
+details.auto>summary:has(.thieu)::before{content:"!";color:var(--bad)}
+details.auto small{display:block;font-size:14px;color:var(--mute)}
+details.auto .thieu{color:var(--bad);font-weight:700}
+.autoin{display:grid;gap:12px}
+.autoin .card{margin:0}
+.phbox{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.phbox .btn{min-height:52px}
+.phbox .note{flex:1;min-width:150px}
+.phbox .thumbs{flex-basis:100%;margin:0}
+.phbox .thumbs:empty{display:none}
+.luu{position:sticky;bottom:0;z-index:4;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#fff 14px)}
+.home>.card,.home form>.card,.home>div:empty{margin:0}
+.home>div:empty{display:none}
+.home #cai .card,.home>details.card{margin:0;padding:4px 16px}
+.home>details.card[open]{padding-bottom:16px}
+.truoc{margin:4px 0 0}
+.truoc>summary{font-size:15px;color:var(--sea);min-height:40px}
+.home #types{margin-top:0}
+.home h3{margin-top:6px}
+.home .home{max-width:none;margin:0;width:100%}
+body:has(.luu) .toast{bottom:calc(100px + env(safe-area-inset-bottom))}

@@ -1,0 +1,12 @@
+{
+  // Cấu hình đưa app lên Cloudflare. Xem README, mục "Máy chủ đám mây".
+  "name": "truy-xuat-cua",
+  "main": "ra/may-chu.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "KHO", "class_name": "KhoChung" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KhoChung"] }]
+}

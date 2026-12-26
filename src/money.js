@@ -2,7 +2,7 @@
 // Khâu trong nước chỉ dùng tiền Việt (đồng). Việc xuất khẩu, nhập khẩu được chọn loại tiền và nhập tỉ giá.
 // Tiền là thông tin nội bộ: không lên trang công khai, không vào tệp nạp cổng.
 import ExcelJS from 'exceljs';
-import { one, all, insert, run, tx, audit, getSettings, eventRow } from './db.js';
+import { one, all, insert, run, tx, audit, getSettings, eventRow, KHUC } from './db.js';
 import { STAGE, STAGES, evDef, stageName, TRA_NGAY, LOAI_CUA } from './stages.js';
 import { num, round, nowIso, normIso, rid, todayYmd, fmtNum, UserError } from './util.js';
 import { ancestors, descendants } from './trace.js';
@@ -148,8 +148,8 @@ export function moneyRows({ status = '', q = '', from = '', to = '', grp = '', b
   }
   const keys = [...groups.keys()];
   const pays = {};
-  for (let i = 0; i < keys.length; i += 500) {
-    const part = keys.slice(i, i + 500).flatMap((k) => [k, k + ':hh']);
+  for (let i = 0; i < keys.length; i += KHUC / 2) {
+    const part = keys.slice(i, i + KHUC / 2).flatMap((k) => [k, k + ':hh']);
     for (const p of all(`SELECT p.*, u.name AS by_name FROM payments p LEFT JOIN users u ON u.id=p.by_user WHERE p.void=0 AND p.grp IN (${part.map(() => '?').join(',')}) ORDER BY p.at`, ...part)) {
       (pays[p.grp] ||= []).push({ id: p.id, amount: p.amount, at: p.at, method: p.method, note: p.note, by: p.by_name, payer: p.payer || '' });
     }
