@@ -1,4 +1,4 @@
-# Bàn giao: app truy xuất cua (21/12/2026, cập nhật lần cuối 26/12/2026)
+# Bàn giao: app truy xuất cua (21/12/2026, cập nhật lần cuối 01/01/2027)
 
 Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuyện cũ) tiếp tục được ngay. Đọc tệp này trước, rồi mới đọc `CLAUDE.md`, `README.md` và `docs/`.
 
@@ -201,7 +201,7 @@ CHƯA KIỂM (chi tiết ở `docs/07`, mục "Phần chưa thử được trong
 | Thử app máy tính (đã cài được ngày 25/12/2026) | Giant thử "In ngay" một tem và một biểu mẫu, xem cỡ cửa sổ và biểu tượng, báo lại chỗ sai | Giant |
 | Thử tệp `.apk` trên MỘT điện thoại Android thật trước khi gửi rộng | Giant cài, mở, nạp dữ liệu mẫu, quét một mã; báo lại nếu trắng màn hình hoặc tự tắt | Giant |
 | Giữ khóa ký app Android | Giant cất tệp zip khóa đã gửi riêng ngày 25/12/2026 | Giant |
-| Đưa app thật lên đám mây (`dam-may/`) | Giant đồng ý dùng Cloudflare miễn phí để thử với dữ liệu giả, tự tạo tài khoản và dán mã truy cập (API token) vào ô bảo mật; hoặc chọn thuê máy chủ ở Việt Nam | Giant |
+| Đưa app thật lên đám mây (`dam-may/`) | Ngày 31/12/2026 Giant CHỌN Cloudflare miễn phí (chạy thử, dữ liệu giả). Đã lập môi trường riêng `truy-xuat-cua` cho phiên đám mây, có chỗ lưu mã truy cập cho `api.cloudflare.com`. Mã đang lưu bị Cloudflare từ chối: lỗi 6111, sai dạng tiêu đề Authorization (thử lại ngày 01/01/2027 vẫn vậy), nên chưa đưa lên được. Cần Giant dán lại đúng chuỗi API Token, loại Bearer. Có mã đúng thì: kiểm `user/tokens/verify`, đăng ký tên miền phụ workers.dev nếu chưa có, `wrangler deploy`, đặt `ADMIN_PASSWORD`, mở thêm địa chỉ workers.dev cho phiên rồi chạy lại kịch bản | Giant |
 | Nhập tên người thật khi máy chủ ở nước ngoài | Người am hiểu pháp lý đối chiếu Điều 20 Luật số 91/2025/QH15 với bản gốc | Giant |
 
 Lưu ý khi Giant nói "đã gửi": kiểm xem tệp có thật trong thư mục làm việc hay không trước khi làm; nếu chưa thấy thì hỏi lại, không tự dựng mẫu.
