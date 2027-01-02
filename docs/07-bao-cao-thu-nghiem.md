@@ -12,7 +12,7 @@ Ngày thử: 21/12/2026. Toàn bộ tên người, công ty, mã hộ, số gi�
 | Quét tem bằng máy ảnh (máy ảnh giả lập) | 1 bước | Đạt: mở đúng trang ghi của thùng, chọn sẵn đúng việc kế tiếp |
 | Kiểm thử tự động phần máy chủ (`npm test`) | 513 bài, trong đó 439 tình huống thực tế ở 22 nhóm | 513/513 đạt |
 
-Bảng 439 tình huống (tình huống, app phải phản hồi thế nào, kết quả) nằm ở `docs/08-bang-tinh-huong.md`. Bảng này do bộ kiểm thử tự ghi ra mỗi lần chạy.
+Bảng tình huống, xuất lại ngày 02/01/2027 với 481 tình huống (tình huống, app phải phản hồi thế nào, kết quả) nằm ở `docs/08-bang-tinh-huong.md`. Bảng này do bộ kiểm thử tự ghi ra mỗi lần chạy.
 
 Kịch bản đã chạy 11 lần. Bảy lần đầu là kịch bản 92 bước: lần đầu 62/92 do máy chủ thử còn chạy bản mã cũ (không phải lỗi app), các lần sau 89, 92, 91, 92, 92, 92. Sau khi thêm phần mua hộ, hoa hồng và bên khác trả thay, kịch bản tăng lên 111 rồi 112 bước: lần 8 đạt 110/111, lần 9 đạt 111/111, lần 10 đạt 111/112, lần 11 đạt 112/112. Hai bước trượt ở lần 8 và lần 10 đều do bước thử viết sai, không phải lỗi app: lần 8 quét trang công khai khi công ty chưa xác nhận lần lái ghi; lần 10 đòi tệp xuất của công ty không được có tên vựa, trong khi vựa đã ghi việc Nhập vựa nên tên vựa có ở mục người ghi (đã kiểm: tệp không có tên bên nhờ mua, giá, tiền, hoa hồng). Mỗi lần trượt đều được sửa rồi chạy lại từ đầu trên thư mục dữ liệu trống.
 
@@ -149,6 +149,29 @@ Danh sách khâu, việc, ô lấy thẳng từ app nên thêm khâu hay thêm �
 | Lần mua hộ: hộp Ghi trả tiền chọn sẵn bên nhờ mua là bên đưa tiền, trong khi người mua hộ mới là người thường đưa | Chọn sẵn "Bên khác trả thay" với tên người mua hộ; đổi được sang bên nhờ mua |
 
 Thay đổi để dễ dùng hơn sau khi thử: các ô phụ gom vào mục "Ghi thêm (không bắt buộc)". Ví dụ phiếu mua tại ao chỉ còn 3 ô chính (mã hộ, kg, loại cua) và phần tiền hàng.
+
+## Đợt bổ sung 8 nhóm dữ liệu (02/01/2027)
+
+Dữ liệu đều là giả định. Chạy trên máy chủ thử tại chỗ, không đưa lên mạng.
+
+| Phần thử | Kết quả |
+|---|---|
+| `npm test` (máy chủ thường) | 583/583 đạt: 514 bài đã có, 27 bài viết riêng cho 9 mục, 42 tình huống tự thêm vì có khâu và ô mới |
+| `npm run may:kiem` (bản gói cho đám mây, chạy tại chỗ) | 583/583 đạt |
+| `npm run thu:kiem` (bản chạy thử) | 583/583 đạt |
+| `cong-van-15269.cjs` (mới) | 32/32 bước đạt |
+| `kich-ban.cjs`, `moi-may.cjs`, `camera.cjs` | 112/112, 18/18, đạt |
+| `nhap-het.cjs` | 42/42 bước, 13 khâu, 37 việc, 260 ô khớp với dữ liệu máy chủ lưu |
+| `kiem-soat.cjs` | 40/40 bước đạt |
+| `thu:kich-ban`, `thu:dien-thoai` | 45/45, 17/17 đạt |
+
+Lỗi tìm thấy khi chạy lại và đã sửa, mỗi lỗi có kiểm thử kèm theo:
+
+- Bộ chặn số căn cước soát cả mã nội bộ app tự sinh và tọa độ điện thoại, nên thỉnh thoảng từ chối nhầm một lần ghi đúng. Nay bỏ qua hai loại đó, các ô chữ vẫn bị soát.
+- Dãy 12 số bắt đầu bằng 000 bị coi là căn cước. Mã tỉnh trên căn cước bắt đầu từ 001 nên không chặn nữa.
+- Nhật ký hộ ghi sau giờ thu hoạch, hoặc ghi bù, không được tính vào bảng 8 nhóm. Nay tính theo ngày thả, ngày dùng và ngày thu hoạch hộ khai.
+- Bấm "Thêm loại" ở mục mã theo loại cua báo lỗi trong trình duyệt khi danh sách đang trống.
+- Trang lô trên điện thoại tràn ngang khi tên ô dài.
 
 ## Phần chưa thử được trong đợt này
 

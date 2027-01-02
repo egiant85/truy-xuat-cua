@@ -4,6 +4,7 @@ import { one, insert, saveSettings } from './db.js';
 import { publicUser, makeLinkToken } from './auth.js';
 import { savePhieu, recordEvent, createLot } from './service.js';
 import { addPrice } from './money.js';
+import { ghiDongY } from './cong-khai.js';
 import { rid, nowIso } from './util.js';
 
 // admin: người dùng công ty (dạng publicUser). Trả về phiếu ngày vừa tạo và danh sách người dùng thử.
@@ -17,7 +18,9 @@ export function taoDuLieuThu(admin) {
   };
   place('Ao hộ H01 (thử)', 'ho', 'ao', 9.1770, 105.1525, { ma_ho: 'H01', xa: 'Xã A' });
   place('Ao hộ H02 (thử)', 'ho', 'ao', 9.1650, 105.1702, { ma_ho: 'H02', xa: 'Xã A' });
-  const vua = place('Vựa thử', 'vua', 'diem', 9.1900, 105.1700);
+  // Giấy của vựa còn 20 ngày là hết hạn: để xem dòng báo ở Tổng quan.
+  const ngay = (n) => new Date(Date.now() + 7 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  const vua = place('Vựa thử', 'vua', 'diem', 9.1900, 105.1700, { certs: [{ ten: 'Giấy thử của vựa', so: 'THU-01', noiCap: 'Nơi cấp giả định', hetHan: ngay(20) }] });
   place('Kho công ty (thử)', 'xk', 'diem', 9.1760, 105.1500);
 
   const mk = (kind, name, role, extra = {}) => {
@@ -33,6 +36,7 @@ export function taoDuLieuThu(admin) {
     mk('worker', 'Đóng gói thử', 'goi', { place_id: vua }),
     mk('worker', 'Tài xế thử', 'xe'),
     mk('worker', 'Kho công ty thử', 'xk'),
+    mk('worker', 'Trại giống thử', 'giong', { needs_approval: 0 }),
   ];
 
   // Dùng ngày hôm qua (giờ Việt Nam) để giờ ghi không vượt giờ máy chủ nhận.
@@ -62,6 +66,10 @@ export function taoDuLieuThu(admin) {
   // Hộ tự báo một lần thu hoạch để xem phần chờ xác nhận.
   const ho = publicUser(users[0]);
   createLot({ role: 'ho', event: { type: 'Thu hoạch', data: { maHo: 'H01', kg: '4,2', loai: 'Cua gạch', size: '3' }, lat: 9.17705, lng: 105.15255, gps: 'thiet-bi' } }, ho);
-  recordEvent({ role: 'ho', type: 'Thả giống', maHo: 'H01', data: { nguonGiong: 'Trại giống thử', soLuong: '3000' }, at: `${day}T06:00:00+07:00` }, ho);
+  // Trại giống xuất một lô cho hộ H01; hộ quét mã lô giống khi thả.
+  const lg = createLot({ role: 'giong', event: { type: 'Xuất giống', data: { maTrai: 'TG-THU', maLua: 'LUA-THU-1', ngayXuat: ngay(-95), soCon: '5000', giayTrai: 'Giấy thử của trại', hanGiay: ngay(200), kiemDich: 'KDG-THU-1', xetNghiem: 'Đạt' } } }, publicUser(users[6])).lot;
+  recordEvent({ role: 'ho', type: 'Thả giống', maHo: 'H01', data: { maLoGiong: lg.code, ngayTha: ngay(-94), soLuong: '3000' }, at: `${day}T06:00:00+07:00` }, ho);
+  // Hộ H03 không đồng ý hiện mã hộ trên trang người mua.
+  ghiDongY('H03', false, admin.id);
   return { r, users };
 }

@@ -32,9 +32,14 @@ const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 const co = (cot) => `instr(upper(${cot}), upper(?)) > 0`;
 
 // Mọi chữ gửi lên đều được soát: thấy số giống số căn cước thì từ chối cả lần ghi, không lưu gì.
-// Ô mã GS1 có cách kiểm riêng (mã 12 số có thể bắt đầu bằng 0), mật khẩu không lưu dạng chữ nên bỏ qua.
-const KHONG_SOAT = new Set(['gtin', 'gln', 'password']);
-const coCanCuoc = (v, sau = 0) => (typeof v === 'string' || typeof v === 'number' ? coSoCanCuoc(v) : v && typeof v === 'object' && sau < 8 ? Object.entries(v).some(([k, x]) => !KHONG_SOAT.has(k) && coCanCuoc(x, sau + 1)) : false);
+// Bỏ qua: ô mã GS1 có cách kiểm riêng (mã 12 số có thể bắt đầu bằng 0), mật khẩu không lưu dạng chữ,
+// tọa độ (phần lẻ 9,012345678901 trông giống căn cước), kiểu số (không giữ được số 0 ở đầu),
+// và mã nội bộ do app tự sinh ngẫu nhiên, có lúc gồm toàn chữ số.
+const KHONG_SOAT = new Set(['gtin', 'gln', 'password', 'lat', 'lng']);
+const O_MA = new Set(['ids', 'lotId', 'lotIds', 'grp', 'grps', 'placeId', 'photos', 'photoId', 'productPhoto']);
+const LA_MA = /^[a-z]{0,3}[0-9a-z]{8}[0-9a-f]{10}(:hh)?$/;
+export const coCanCuoc = (v, oMa = false, sau = 0) => (typeof v === 'string' ? !(oMa && LA_MA.test(v)) && coSoCanCuoc(v)
+  : v && typeof v === 'object' && sau < 8 ? Object.entries(v).some(([k, x]) => !KHONG_SOAT.has(k) && coCanCuoc(x, O_MA.has(k) || (oMa && Array.isArray(v)), sau + 1)) : false);
 // Người này đã tham gia lô: tạo lô, hoặc có lần ghi còn hiệu lực ở chính lô đó.
 const daThamGia = (u, lotId) => u.kind === 'admin' || u.kind === 'coso' || !!one('SELECT 1 FROM lots WHERE id=? AND created_by=? UNION SELECT 1 FROM events WHERE lot_id=? AND by_user=? AND void=0', lotId, u.id, lotId, u.id);
 

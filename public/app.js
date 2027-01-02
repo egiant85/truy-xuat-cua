@@ -2,7 +2,7 @@
 import {
   S, $, $$, esc, enc, fmt, showT, api, toast, cid, go, live, vnNum, ICON, stageName, stagesOn, canDo, KIND, STATUS,
   fromLocalInput, fieldsHtml, readFields, markFields, apiKg, uploadBlob, currentValues, autoHtml, autoWire, locWidget, photoWidget, confirmBox, tayCam,
-  moneyWidget, remember, fmtMoney, TRA, moneyRowHtml, payDialog,
+  moneyWidget, remember, fmtMoney, TRA, moneyRowHtml, payDialog, layHtml, layWire, layRead,
 } from '/static/ui.js';
 import { openScanner, parseCode } from '/static/scan.js';
 import * as Q from '/static/queue.js';
@@ -21,10 +21,12 @@ const ROUTES = [
   [/^\/app\/so-tien$/, myMoneyPage],
   [/^\/app\/(tong-quan|kiem-soat|lo|phieu|tien|tem|nguoi|xuat|cai-dat)(?:\/([^/]+))?$/, async (m, t) => {
     if (!S.me.user) return landing();
-    if (S.me.user.kind !== 'admin') { go('/app', true); return; }
+    if (S.me.user.kind !== 'admin' && !(S.me.user.kind === 'coso' && XEM.includes(m[1]))) { go('/app', true); return; }
     (await admin()).page(m[1], m[2], main, t);
   }],
 ];
+// Cơ sở đứng tên mã chỉ xem: ba trang này, không có nút ghi, không thấy tiền, người dùng, cài đặt.
+const XEM = ['tong-quan', 'kiem-soat', 'lo'];
 const TABS = [['tong-quan', 'Tổng quan'], ['kiem-soat', 'Kiểm soát'], ['lo', 'Lô hàng'], ['phieu', 'Phiếu ngày'], ['tien', 'Tiền hàng'], ['tem', 'Tem QR'], ['nguoi', 'Người dùng và điểm'], ['xuat', 'Xuất dữ liệu'], ['cai-dat', 'Cài đặt']];
 
 // App mở lâu (cả ngày trên điện thoại): mỗi phút làm mới bảng giá, tỉ giá, quyền của người dùng.
@@ -63,14 +65,15 @@ S.render = render;
 
 function drawTabs(path) {
   const nav = $('#tabs');
-  if (S.me.user?.kind !== 'admin') { nav.classList.add('hide'); return; }
+  const k = S.me.user?.kind;
+  if (k !== 'admin' && k !== 'coso') { nav.classList.add('hide'); return; }
   nav.classList.remove('hide');
-  nav.firstElementChild.innerHTML = TABS.map(([k, l]) => `<a href="/app/${k}" data-go class="${path.startsWith('/app/' + k) ? 'on' : ''}">${l}</a>`).join('');
+  nav.firstElementChild.innerHTML = TABS.filter(([x]) => k === 'admin' || XEM.includes(x)).map(([k, l]) => `<a href="/app/${k}" data-go class="${path.startsWith('/app/' + k) ? 'on' : ''}">${l}</a>`).join('');
   nav.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
 function drawFab(path) {
   let f = $('#fab');
-  const show = S.me.user && S.me.user.kind !== 'farmer' && S.me.user.kind !== 'helper' && path !== '/app' && !/^\/app\/(ghi\/|tao$|nhat-ky$|gop$|dong-thung$)/.test(path);
+  const show = S.me.user && S.me.user.kind !== 'farmer' && S.me.user.kind !== 'helper' && S.me.user.role !== 'giong' && path !== '/app' && !/^\/app\/(ghi\/|tao$|nhat-ky$|gop$|dong-thung$)/.test(path);
   if (!show) { f?.remove(); return; }
   if (!f) {
     f = document.createElement('button');
@@ -84,7 +87,7 @@ function drawFab(path) {
 async function drawWho() {
   const u = S.me?.user;
   const n = (await Q.list()).length;
-  const role = !u ? '' : u.kind === 'admin' ? 'Công ty' : u.kind === 'farmer' ? `Hộ ${u.maHo || ''}` : u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ` : stageName(u.role);
+  const role = !u ? '' : u.kind === 'admin' ? 'Công ty' : u.kind === 'coso' ? 'Cơ sở đứng tên mã' : u.kind === 'farmer' ? `Hộ ${u.maHo || ''}` : u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ` : stageName(u.role);
   $('#who').innerHTML = `${u ? `<b>${esc(u.name)}</b>${esc(role)}` : ''}${!navigator.onLine ? '<span class="net">Mất sóng</span>' : ''}${n ? `<span class="net">Chờ gửi ${n}</span>` : ''}`;
 }
 
@@ -172,24 +175,26 @@ function landing() {
 async function home(m, t) {
   const u = S.me.user;
   if (!u) return landing();
-  if (u.kind === 'admin') return go('/app/tong-quan', true);
+  if (u.kind === 'admin' || u.kind === 'coso') return go('/app/tong-quan', true);
   if (u.kind === 'farmer' || u.kind === 'helper') return farmerHome(t);
   const st = S.stage[u.role];
   const cre = st?.evs.find((e) => e.creates) || st?.evs.find((e) => !e.diary);
+  const trai = u.role === 'giong'; // trại giống chỉ xuất giống và in tem, không quét thùng hàng
   main.innerHTML = `<div class="home">
     <div><div class="hello">Chào ${esc(u.name)}</div><div class="stage">${esc(st?.name || '')}</div><div class="note">${esc(st?.desc || '')}</div></div>
     ${u.needsApproval ? '<div class="bar info">Phần bạn ghi sẽ chờ công ty xác nhận rồi mới hiện cho người mua xem.</div>' : ''}
-    <button class="tile pri" id="scan"><span class="ic">${ICON.scan}</span><span><b>Quét mã QR</b><small>Quét tem trên thùng, lô hàng để ghi phần việc của bạn</small></span></button>
-    ${st?.canCreate && cre ? `<a class="tile dark" href="/app/tao" data-go><span class="ic">${ICON.plus}</span><span><b>${esc(cre.creates ? cre.name : 'Tạo lô mới')}</b><small>Hàng chưa có tem, chưa có mã: tạo lô mới</small></span></a>` : ''}
+    ${trai ? `<a class="tile pri" href="/app/tao" data-go><span class="ic">${ICON.plus}</span><span><b>${esc(cre.name)}</b><small>Ghi lứa giống, số con, giấy tờ; app tạo mã và tem để hộ nuôi quét</small></span></a>` : `<button class="tile pri" id="scan"><span class="ic">${ICON.scan}</span><span><b>Quét mã QR</b><small>Quét tem trên thùng, lô hàng để ghi phần việc của bạn</small></span></button>`}
+    ${!trai && st?.canCreate && cre ? `<a class="tile dark" href="/app/tao" data-go><span class="ic">${ICON.plus}</span><span><b>${esc(cre.creates ? cre.name : 'Tạo lô mới')}</b><small>Hàng chưa có tem, chưa có mã: tạo lô mới</small></span></a>` : ''}
     ${st?.canBox ? `<a class="tile dark" href="/app/dong-thung" data-go><span class="ic">${ICON.box}</span><span><b>Đóng thùng, in tem</b><small>Chọn lô, nhập số thùng, app tạo mã và tem cho từng thùng</small></span></a>` : ''}
     ${st?.canMerge ? `<a class="tile light" href="/app/gop" data-go><span class="ic">${ICON.merge}</span><span><b>Gộp lô</b><small>Quét nhiều lô, gộp thành một lô hoặc một thùng</small></span></a>` : ''}
     <div id="qcard"></div>
     ${st?.evs.some((e) => e.money) ? `<a class="tile light" href="/app/so-tien" data-go><span class="ic">${ICON.money}</span><span><b>Sổ tiền hàng</b><small>Tiền đã trả, còn nợ; ghi trả nợ</small></span></a>` : ''}
-    <a class="tile light" href="/app/cua-toi" data-go><span class="ic">${ICON.list}</span><span><b>Lần ghi của tôi</b><small>Xem lại các lần đã ghi</small></span></a>
-    <details class="card white" ${tayCam() ? '' : 'open'}><summary>Không quét được? Gõ mã</summary>
-      <form id="typed" class="acts" style="margin-top:8px"><input name="c" placeholder="Mã in dưới QR" aria-label="Mã in dưới QR" style="flex:1;min-width:180px"><button class="dark">Mở</button></form></details>
+    <a class="tile light" href="/app/cua-toi" data-go><span class="ic">${ICON.list}</span><span><b>Lần ghi của tôi</b><small>${trai ? 'Xem lại các lứa đã xuất, in lại tem' : 'Xem lại các lần đã ghi'}</small></span></a>
+    ${trai ? '' : `<details class="card white" ${tayCam() ? '' : 'open'}><summary>Không quét được? Gõ mã</summary>
+      <form id="typed" class="acts" style="margin-top:8px"><input name="c" placeholder="Mã in dưới QR" aria-label="Mã in dưới QR" style="flex:1;min-width:180px"><button class="dark">Mở</button></form></details>`}
     <div id="cai">${installHint()}</div>
   </div>`;
+  if (trai) { queueCard($('#qcard')); return; }
   $('#scan').onclick = scanAndGo;
   $('#typed').onsubmit = (e) => { e.preventDefault(); const c = parseCode(e.target.c.value); if (c) go(`/app/ghi/${enc(c)}`); else toast('Mã không đúng dạng.'); };
   queueCard($('#qcard'));
@@ -200,13 +205,39 @@ function farmerHome() {
     <div><div class="hello">Chào ${esc(u.name)}</div><div class="stage">${u.kind === 'farmer' ? `Hộ ${esc(u.maHo || '')}` : 'Ghi giúp hộ nuôi'}</div>
     <div class="note">${u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ: ${esc(u.households.map((h) => h.maHo).join(', '))}` : esc(u.xa ? (/^(xã|phường|thị trấn|đặc khu)\s/i.test(u.xa) ? u.xa : 'Xã ' + u.xa) : '')}</div></div>
     <a class="tile pri" href="/app/tao" data-go><span class="ic">${ICON.crab}</span><span><b>Báo thu hoạch</b><small>Ghi số kg cua vừa bắt, gửi cho công ty</small></span></a>
-    <a class="tile dark" href="/app/nhat-ky" data-go><span class="ic">${ICON.book}</span><span><b>Nhật ký ao</b><small>Cho ăn, thả giống, dùng thuốc, chế phẩm</small></span></a>
+    <a class="tile dark" href="/app/nhat-ky" data-go><span class="ic">${ICON.book}</span><span><b>Nhật ký ao</b><small>Thả giống, cho ăn, dùng thuốc, thay nước</small></span></a>
     <div id="qcard"></div>
     <a class="tile light" href="/app/cua-toi" data-go><span class="ic">${ICON.list}</span><span><b>Lần gửi của tôi</b><small>Xem lần nào công ty đã xác nhận</small></span></a>
+    <div id="ck"></div>
     <p class="note">Phần hộ gửi chỉ hiện cho người mua sau khi công ty xác nhận. App không hỏi họ tên, số căn cước hay số điện thoại.</p>
     <div id="cai">${installHint()}</div>
   </div>`;
   queueCard($('#qcard'));
+  congKhai($('#ck'));
+}
+// Hộ chọn có cho hiện mã hộ trên trang người mua hay không.
+async function congKhai(el) {
+  let ds;
+  try { ds = (await api('/cong-khai')).ds; } catch { return; } // mất sóng: lần sau mở app hiện lại
+  const TT = (x) => (x.dongY === false ? 'Đang ẩn mã hộ' : x.dongY === true ? 'Đã đồng ý hiện mã hộ' : 'Chưa chọn, mã hộ đang hiện');
+  const ve = (mo = false) => {
+    if (!el.isConnected) return;
+    const chua = ds.some((x) => x.dongY == null);
+    el.innerHTML = `<details class="card white" id="ckd" ${mo ? 'open' : ''}><summary>Mã hộ trên trang người mua${ds.length === 1 ? `: ${TT(ds[0]).toLowerCase()}` : chua ? ': còn hộ chưa chọn' : ''}</summary>
+      <p class="note">Đồng ý: người mua quét tem thấy mã hộ, xã, số kg. Không đồng ý: người mua chỉ thấy xã và số kg. Công ty vẫn thấy mã hộ để truy xuất. Đổi lại lúc nào cũng được.${S.me.user.kind === 'helper' ? ' Hỏi chủ hộ trước khi chọn.' : ''}</p>
+      ${ds.map((x) => `<div style="margin:10px 0"><b>Hộ ${esc(x.maHo)}</b> <span class="note">${TT(x)}</span><div class="acts" style="margin-top:6px"><button type="button" class="${x.dongY === true ? 'dark' : ''}" data-ck="1" data-ho="${esc(x.maHo)}" aria-pressed="${x.dongY === true}">Đồng ý hiện</button><button type="button" class="${x.dongY === false ? 'dark' : ''}" data-ck="0" data-ho="${esc(x.maHo)}" aria-pressed="${x.dongY === false}">Không, ẩn mã hộ</button></div></div>`).join('')}</details>`;
+    $$('[data-ck]', el).forEach((b) => {
+      b.onclick = async () => {
+        try {
+          const r = await api('/cong-khai', { method: 'POST', body: { maHo: b.dataset.ho, dongY: b.dataset.ck === '1' } });
+          ds = ds.map((x) => (x.maHo === r.maHo ? r : x));
+          toast(r.dongY ? `Đã đồng ý hiện mã hộ ${r.maHo}.` : `Đã ẩn mã hộ ${r.maHo} trên trang người mua.`);
+          ve(true);
+        } catch (e) { toast(e.message, 6000); }
+      };
+    });
+  };
+  ve();
 }
 function installHint() {
   if (matchMedia('(display-mode: standalone)').matches) return '';
@@ -235,6 +266,17 @@ function needLogin(code) {
     <a class="btn pri big" href="/xem/${enc(code)}">Xem nguồn gốc mã này</a></div>`;
 }
 
+// Quét trúng tem lô cua giống: hộ thì sang ghi thả giống, người khác thì xem thông tin.
+const giongLine = (g) => [`Trại ${g.maTrai}`, `lứa ${g.maLua}`, g.ngayXuat ? `xuất ngày ${g.ngayXuat.split('-').reverse().join('/')}` : '', `còn ${fmt(g.conLai, 0)} con`].filter(Boolean).join(' · ');
+function giongPage(l) {
+  const u = S.me.user;
+  if (u.kind === 'admin') return go(`/app/lo/${enc(l.id)}`, true);
+  const ho = u.kind === 'farmer' || u.kind === 'helper';
+  main.innerHTML = `<div class="home"><div class="card"><div class="note">Mã lô cua giống</div><div class="big">${esc(l.code)}</div><div>${esc(giongLine(l.giong))}</div></div>
+    ${l.status === 'huy' ? '<div class="bar">Lô giống này đã hủy, không dùng được.</div>' : ho ? `<a class="tile pri" href="/app/nhat-ky?giong=${enc(l.code)}" data-go><span class="ic">${ICON.book}</span><span><b>Ghi thả giống</b><small>Ghi ao, số con thả từ lô giống này</small></span></a>` : '<p>Đây là tem của trại giống, không phải hàng để ghi khâu. Hộ nuôi quét mã này khi thả giống.</p>'}
+    <a class="tile light" href="/app" data-go><span class="ic">${ICON.list}</span><span><b>Về trang chính</b></span></a></div>`;
+}
+
 async function recordPage(code, t) {
   const u = S.me.user;
   if (!u) return needLogin(code);
@@ -247,7 +289,13 @@ async function recordPage(code, t) {
     $('#again').onclick = scanAndGo;
     return;
   }
+  if (u.kind === 'coso') { // chỉ xem: mở thẳng trang lô
+    if (info?.lot) return go(`/app/lo/${enc(info.lot.id)}`, true);
+    main.innerHTML = `<div class="home"><h2>Mã ${esc(code)}</h2><p>${offline ? 'Đang mất sóng, chưa tra được mã.' : 'Tem này chưa gắn vào lô nào.'}</p><a class="btn dark" href="/app" data-go>Về trang chính</a></div>`;
+    return;
+  }
   if (info?.kind === 'blank-tag') return blankTag(code);
+  if (info?.lot?.kind === 'giong') return giongPage(info.lot);
   if (u.kind === 'farmer' || u.kind === 'helper') {
     main.innerHTML = `<div class="home"><h2>Mã ${esc(code)}</h2><p>Hộ nuôi không cần ghi vào tem thùng. Để báo cua vừa bắt, dùng nút Báo thu hoạch.</p>
       <a class="tile pri" href="/app/tao" data-go><span class="ic">${ICON.crab}</span><span><b>Báo thu hoạch</b></span></a><a class="btn ghost" href="/xem/${enc(code)}">Xem nguồn gốc mã này</a></div>`;
@@ -469,15 +517,16 @@ async function send(kind, body, ph = null, label = '', tag = null) {
   }
 }
 
-function doneView({ title, lines = [], queued, approve, code, extra = '' }) {
+function doneView({ title, lines = [], queued, approve, code, extra = '', canhBao = [] }) {
   const u = S.me.user;
   const isHo = u.kind === 'farmer' || u.kind === 'helper';
   main.innerHTML = `<div class="home">
     <div class="card ok"><h2>${esc(title)}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join('')}
       ${queued ? '<p><b>Đang mất sóng.</b> Lần ghi nằm trong máy, có sóng app tự gửi. Không cần ghi lại.</p>' : ''}
       ${approve ? '<p class="note">Công ty sẽ xác nhận rồi mới hiện cho người mua xem.</p>' : ''}</div>
+    ${canhBao.map((x) => `<div class="bar" role="alert"><b>Cần chú ý.</b> ${esc(x)}</div>`).join('')}
     ${extra}
-    ${isHo ? `<a class="tile pri" href="/app" data-go><span class="ic">${ICON.list}</span><span><b>Về trang chính</b></span></a>`
+    ${isHo || u.role === 'giong' ? `<a class="tile pri" href="/app" data-go><span class="ic">${ICON.list}</span><span><b>Về trang chính</b></span></a>`
       : `<button class="tile pri" id="next"><span class="ic">${ICON.scan}</span><span><b>Quét mã tiếp</b></span></button>
          <a class="tile light" href="/app" data-go><span class="ic">${ICON.list}</span><span><b>Về trang chính</b></span></a>`}
     ${code && !queued && !isHo ? `<a class="btn ghost" href="/xem/${enc(code)}" target="_blank" rel="noopener">Xem trang người mua thấy</a>` : ''}
@@ -513,6 +562,7 @@ async function createPage(m, t) {
   if (!u) return landing();
   const q = new URLSearchParams(location.search);
   const tem = parseCode(q.get('tem') || '');
+  if (u.kind === 'coso') return go('/app', true);
   const isHo = u.kind === 'farmer' || u.kind === 'helper';
   const creatable = stagesOn().filter((s) => s.canCreate);
   let role = isHo ? 'ho' : u.kind === 'admin' ? (S.stage[q.get('khau')]?.canCreate ? q.get('khau') : 'lai') : u.role;
@@ -573,20 +623,55 @@ async function createPage(m, t) {
       event: { id: cid('e'), type: ev.name, data, at: fromLocalInput(e.target.at.value), ...loc.body(), photos: ph.ids, ocrKeys: ph.ocrKeys, note: e.target.note.value.trim() || undefined },
     };
     $('#save').disabled = true;
-    const res = await send('lot', body, ph, `${ev.name} · ${data.kg || ''} kg`, tem);
+    const res = await send('lot', body, ph, `${ev.name} · ${ev.giong ? `${data.soCon || ''} con` : `${data.kg || ''} kg`}`, tem);
     $('#save').disabled = false;
     if (!res) return;
     remember(ev.f, data);
     const code = res.lot?.code;
-    const extra = code && !isHo ? `<div class="card white"><div class="note">Mã lô</div><div class="big">${esc(code)}</div>
+    const extra = code && ev.giong ? `<div class="card white"><div class="note">Mã lô giống</div><div class="big">${esc(code)}</div><p class="note">In tem dán lên bao, thùng giống, hoặc gửi mã này cho hộ nuôi. Hộ quét mã khi thả giống.</p></div>
+      <a class="tile pri" href="/in/tem?lot=${enc(res.lot.id)}" target="_blank" rel="noopener"><span class="ic">${ICON.print}</span><span><b>In tem lô giống</b><small>In thẳng, hoặc lưu ảnh tem gửi cho hộ</small></span></a>` : code && !isHo ? `<div class="card white"><div class="note">Mã lô</div><div class="big">${esc(code)}</div>
       ${tem ? `<p>Đã gán tem ${esc(tem)}.</p>` : canDo('canBox') ? `<p><a class="btn dark" href="/in/tem?lot=${enc(res.lot.id)}" target="_blank" rel="noopener">In tem cho lô này</a></p>` : '<p class="note">Ghi mã này lên bao, sọt hoặc phiếu cân để khâu sau quét hoặc gõ mã.</p>'}</div>` : '';
     doneView({
-      title: res.queued ? 'Đã lưu trong máy' : isHo ? 'Đã gửi cho công ty' : 'Đã tạo lô',
-      lines: [`${ev.name}${data.kg ? ' · ' + fmt(vnNum(data.kg)) + ' kg' : ''}${maHo ? ' · hộ ' + maHo : ''}`, moneyLine(res.event?.data || data)].filter(Boolean),
+      title: res.queued ? 'Đã lưu trong máy' : isHo ? 'Đã gửi cho công ty' : ev.giong ? 'Đã tạo lô giống' : 'Đã tạo lô',
+      canhBao: res.canhBao || [],
+      lines: [`${ev.name}${ev.giong ? ` · ${fmt(vnNum(data.soCon), 0)} con · lứa ${data.maLua}` : ''}${data.kg ? ' · ' + fmt(vnNum(data.kg)) + ' kg' : ''}${maHo ? ' · hộ ' + maHo : ''}`, moneyLine(res.event?.data || data)].filter(Boolean),
       queued: res.queued, approve: u.needsApproval, code: tem || code, extra,
     });
   };
 }
+
+// ---------- ô có nút quét (mã lô giống) ----------
+// Tra mã vừa quét hoặc vừa gõ, hiện trại, lứa, số con còn lại ngay dưới ô để hộ biết quét đúng tem.
+async function traGiong(root, k) {
+  const inp = root.querySelector(`[name="${k}"]`), kq = root.querySelector(`[data-quetkq="${k}"]`);
+  if (!inp || !kq) return;
+  const code = parseCode(inp.value);
+  kq.classList.remove('errmsg');
+  if (!inp.value.trim()) { kq.textContent = ''; return; }
+  const sai = (t) => { kq.textContent = t; kq.classList.add('errmsg'); };
+  if (!code) { sai('Mã không đúng dạng. Quét lại tem của trại giống.'); return; }
+  inp.value = code;
+  if (!navigator.onLine) { kq.textContent = 'Mất sóng, app kiểm mã khi gửi.'; return; }
+  try {
+    const r = await lookup(code);
+    if (parseCode(inp.value) !== code) return;
+    if (r.kind !== 'lot') sai('Không thấy mã lô giống này. Quét lại tem của trại giống.');
+    else if (r.lot.kind !== 'giong') sai('Mã này không phải lô giống. Quét tem của trại giống.');
+    else if (r.lot.status === 'huy') sai('Lô giống này đã hủy.');
+    else kq.textContent = giongLine(r.lot.giong);
+  } catch { kq.textContent = 'Chưa tra được mã, app kiểm khi gửi.'; }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-quet]');
+  if (!b) return;
+  const root = b.closest('.grid') || main, inp = root.querySelector(`[name="${b.dataset.quet}"]`);
+  const c = await openScanner({ title: 'Quét tem lô giống', hint: 'Đưa mã QR trên tem của trại giống vào giữa khung' });
+  if (!c) return;
+  inp.value = c;
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  traGiong(root, b.dataset.quet);
+});
+document.addEventListener('change', (e) => { const k = e.target.name; if (k && e.target.closest('.f')?.querySelector(`[data-quet="${k}"]`)) traGiong(e.target.closest('.grid') || main, k); });
 
 // ---------- nhật ký ao (hộ nuôi) ----------
 async function diaryPage() {
@@ -594,7 +679,8 @@ async function diaryPage() {
   if (!u) return landing();
   if (!['farmer', 'helper', 'admin'].includes(u.kind)) { go('/app', true); return; }
   const evs = S.stage.ho.evs.filter((e) => e.diary);
-  let type = evs[0].name;
+  const quet = parseCode(new URLSearchParams(location.search).get('giong') || '');
+  let type = quet ? 'Thả giống' : evs[0].name;
   const hh = u.kind === 'helper' ? u.households : [];
   main.innerHTML = `<div class="home" style="max-width:660px"><h2>Nhật ký ao</h2>
     ${u.kind === 'helper' ? `<div class="chips" role="radiogroup" aria-label="Chọn hộ">${hh.map((h, i) => `<label><input type="radio" name="hh" value="${esc(h.maHo)}" ${i === 0 && hh.length === 1 ? 'checked' : ''}>${esc(h.maHo)}</label>`).join('')}</div>` : ''}
@@ -609,7 +695,8 @@ async function diaryPage() {
   const draw = () => {
     $('#types').innerHTML = evs.map((e) => `<button type="button" class="${e.name === type ? 'on' : ''}" data-t="${esc(e.name)}" aria-pressed="${e.name === type}">${esc(e.name)}</button>`).join('');
     $$('#types button').forEach((b) => { b.onclick = () => { type = b.dataset.t; draw(); }; });
-    fieldsEl.innerHTML = fieldsHtml(def().f);
+    fieldsEl.innerHTML = fieldsHtml(def().f, { values: type === 'Thả giống' && quet ? { maLoGiong: quet } : {} });
+    if (type === 'Thả giống' && quet) traGiong(fieldsEl, 'maLoGiong');
   };
   draw();
   autoWire();
@@ -643,7 +730,7 @@ async function minePage(m, t) {
     ${evs.length ? `<div class="lots">${evs.map((e) => `<div class="lot" style="cursor:default">
       <span class="c">${esc(e.type)}${e.lotCode ? ' · ' + esc(e.lotCode) : e.maHo ? ' · hộ ' + esc(e.maHo) : ''}</span>
       <span class="k">${e.void ? '<span class="tag r">Đã hủy</span>' : e.confirmed ? '<span class="tag g">Đã xác nhận</span>' : '<span class="tag w">Chờ xác nhận</span>'}</span>
-      <span class="s">${showT(e.at, e.dateOnly)}${e.data?.kg ? ' · ' + fmt(vnNum(e.data.kg)) + ' kg' : ''}${e.place ? ' · ' + esc(e.place) : ''}${moneyLine(e.data) ? ' · ' + esc(moneyLine(e.data)) : ''}${e.void && e.voidReason ? ' · Lý do hủy: ' + esc(e.voidReason) : ''}</span></div>`).join('')}</div>` : '<p>Chưa có lần ghi nào.</p>'}
+      <span class="s">${showT(e.at, e.dateOnly)}${e.data?.kg ? ' · ' + fmt(vnNum(e.data.kg)) + ' kg' : ''}${e.place ? ' · ' + esc(e.place) : ''}${moneyLine(e.data) ? ' · ' + esc(moneyLine(e.data)) : ''}${e.data?.soCon ? ` · ${fmt(vnNum(e.data.soCon), 0)} con · lứa ${esc(e.data.maLua || '')}` : ''}${e.void && e.voidReason ? ' · Lý do hủy: ' + esc(e.voidReason) : ''}</span>${e.role === 'giong' && e.lotId && !e.void ? `<span class="s"><a href="/in/tem?lot=${enc(e.lotId)}" target="_blank" rel="noopener">In lại tem</a></span>` : ''}</div>`).join('')}</div>` : '<p>Chưa có lần ghi nào.</p>'}
   </div>`;
 }
 
@@ -654,7 +741,7 @@ async function mergePage() {
   if (!canDo('canMerge')) { go('/app', true); return; }
   const picked = new Map();
   main.innerHTML = `<div class="home" style="max-width:660px"><h2>Gộp lô</h2>
-    <p class="note">Quét các lô (hoặc thùng) cần gộp. App giữ liên kết về từng hộ của mỗi lô.</p>
+    <p class="note">Quét các lô (hoặc thùng) cần gộp. Chỉ lấy một phần thì sửa số kg lấy; phần còn lại vẫn nằm ở lô cũ.</p>
     <div id="list"></div>
     <button class="tile dark" id="scanM"><span class="ic">${ICON.scan}</span><span><b>Quét các lô cần gộp</b></span></button>
     <form id="mf" class="home">
@@ -665,9 +752,9 @@ async function mergePage() {
       <div class="luu"><button class="pri big" type="submit">Gộp lô</button></div></form></div>`;
   const loc = locWidget($('#loc'), u.role || 'vua');
   const draw = () => {
-    const kg = [...picked.values()].reduce((a, l) => a + (Number(l.curKg ?? l.kg) || 0), 0);
-    $('#list').innerHTML = picked.size ? `<div class="card white"><b>${picked.size} lô · ${fmt(kg)} kg</b><div class="lots" style="margin-top:8px">${[...picked.values()].map((l) => `<div class="lot" style="cursor:default"><span class="c">${esc(l.code)}</span><span class="k">${fmt(l.curKg ?? l.kg)} kg <button type="button" class="sm ghost" data-rm="${esc(l.id)}">Bỏ</button></span></div>`).join('')}</div></div>` : '';
-    $$('[data-rm]').forEach((b) => { b.onclick = () => { picked.delete(b.dataset.rm); draw(); }; });
+    $('#list').innerHTML = picked.size ? `<div class="card white"><b id="mTong"></b>${layHtml([...picked.values()], true)}</div>` : '';
+    $$('#list [data-rm]').forEach((b) => { b.onclick = () => { picked.delete(b.dataset.rm); draw(); }; });
+    layWire($('#list'), [...picked.values()], (n, kg) => { const el = $('#mTong'); if (el) el.textContent = `${n} lô · lấy ${fmt(kg)} kg`; });
   };
   $('#scanM').onclick = async () => {
     await openScanner({
@@ -678,8 +765,10 @@ async function mergePage() {
         if (r.lot.status === 'huy') return { error: `Lô ${c} đã hủy.` };
         if (r.lot.status === 'da-gop') return { error: `${c} đã gộp vào lô khác rồi, không gộp lần nữa được.` };
         if (r.lot.status === 'da-tach') return { error: `${c} đã chia thành thùng, phần tách. Quét mã từng thùng, từng phần.` };
-        picked.set(r.lot.id, r.lot);
-        return { label: `${r.lot.code} · ${fmt(r.lot.curKg ?? r.lot.kg)} kg` };
+        if (r.lot.kind === 'giong') return { error: `${c} là lô cua giống, không gộp vào lô hàng được.` };
+        if (r.lot.kgCon != null && !(r.lot.kgCon > 0)) return { error: `${c} đã lấy hết kg, không còn gì để gộp.` };
+        if (!picked.has(r.lot.id)) picked.set(r.lot.id, r.lot);
+        return { label: `${r.lot.code} · còn ${fmt(r.lot.kgCon ?? r.lot.curKg ?? r.lot.kg)} kg` };
       },
     });
     draw();
@@ -688,8 +777,10 @@ async function mergePage() {
     e.preventDefault();
     if (picked.size < 2) { toast('Quét ít nhất 2 lô.'); return; }
     const f = e.target;
+    const lay = layRead($('#list'), [...picked.values()]);
+    if (!lay) return;
     try {
-      const r = await api('/lots/merge', { method: 'POST', body: { ids: [...picked.keys()], kind: f.kind.value, buyer: f.buyer.value, packer: f.packer.value, code: f.code?.value.trim() || undefined, role: u.kind === 'admin' ? 'vua' : u.role, ...loc.body() } });
+      const r = await api('/lots/merge', { method: 'POST', body: { ids: [...picked.keys()], lay, kind: f.kind.value, buyer: f.buyer.value, packer: f.packer.value, code: f.code?.value.trim() || undefined, role: u.kind === 'admin' ? 'vua' : u.role, ...loc.body() } });
       doneView({
         title: 'Đã gộp lô', lines: [`${picked.size} lô → ${r.lot.code} · ${fmt(r.lot.kg)} kg`], code: r.lot.code,
         extra: canDo('canBox') ? `<a class="btn dark" href="/in/tem?lot=${enc(r.lot.id)}" target="_blank" rel="noopener">In tem cho lô mới</a>` : `<div class="card white"><div class="note">Mã lô mới</div><div class="big">${esc(r.lot.code)}</div></div>`,
@@ -738,6 +829,7 @@ async function packPage(m, t) {
         const r = await lookup(c);
         if (r.kind !== 'lot') return { error: `Mã ${c} không phải lô hàng.` };
         if (r.lot.kind === 'thung') return { error: `${c} là mã thùng, không phải lô nguyên liệu.` };
+        if (r.lot.kind === 'giong') return { error: `${c} là lô cua giống, không đóng thùng được.` };
         if (r.lot.status !== 'dang-theo-doi') return { error: `Lô ${c} đã gộp, đã chia thùng hoặc đã hủy.` };
         picked.set(r.lot.id, r.lot);
         if (!open.find((x) => x.id === r.lot.id)) open.unshift({ ...r.lot, updatedAt: null });

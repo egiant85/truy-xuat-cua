@@ -392,7 +392,7 @@ async function queueEmpty(p, ms = 10000) {
     await l.goto(B + '/app/gop'); await l.waitForSelector('#scanM');
     const m = await typeInScanner(l, '#scanM', [L1, 'TXC-000000-KHONG', L2, L1, L3]);
     has(m[1], /không phải lô hàng/); has(m[3], /Đã có/);
-    has(flat(await l.innerText('#list')), /3 lô · 36 kg/);
+    has(flat(await l.innerText('#list')), /3 lô · lấy 36 kg/);
     await l.click('#mf button[type=submit]');
     await l.waitForSelector('.card.ok');
     const t = flat(await l.innerText('.card.ok'));

@@ -83,7 +83,7 @@ before(async () => {
 after(async () => {
   await new Promise((done) => server.close(done));
   const { getDb } = await import('../src/db.js');
-  getDb().close();
+  getDb()?.close(); // bản đám mây và bản chạy thử giữ dữ liệu ở chỗ khác
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -167,7 +167,7 @@ test('Mục 2. Đủ ô mới ở hộ, vựa, đóng gói, xuất khẩu; lưu 
 });
 
 test('Mục 2. Không lưu số căn cước ở bất kỳ ô nào', async () => {
-  const so = ['001099000123', '001 099 000 123', '0010 9900 0123', '001.099.000.123'];
+  const so = ['001099000123', '001 099 000 123', '0010 9900 0123', '001.099.000.123', '096099000123', '010099000123'];
   for (const x of so) {
     loi(await nhatKy('HK21', 'Nhật ký nuôi', { viecLam: `Chủ ao ${x}` }), /căn cước/);
     loi(await admin.post('/api/users', { kind: 'worker', role: 'xe', name: `Tài ${x}` }), /căn cước/);
@@ -179,9 +179,18 @@ test('Mục 2. Không lưu số căn cước ở bất kỳ ô nào', async () =
   // Số điện thoại công ty, số tờ khai hải quan 12 số không bị nhầm là căn cước.
   ok(await admin.put('/api/settings', { hotline: '0290 000 0000' }));
   const l = await thu('HK21', 5);
-  ok(await ghi('ck', 'Thông quan xuất', l.code, { toKhaiHQ: '307000000000' }));
-  const { getDb } = await import('../src/db.js');
-  for (const t of ['events', 'users', 'places', 'lots', 'settings', 'audit', 'phieu']) assert.ok(!JSON.stringify(getDb().prepare(`SELECT * FROM ${t}`).all()).includes('001099000123'), t);
+  for (const toKhaiHQ of ['307000000000', '000000000000']) ok(await ghi('ck', 'Thông quan xuất', l.code, { toKhaiHQ }));
+  const sach = (x, ten) => assert.ok(!JSON.stringify(x).replace(/[\s.]/g, '').includes('001099000123'), ten);
+  for (const p of ['/api/users', '/api/places', '/api/settings', '/api/lots?limit=500', '/api/audit', '/api/pending', `/api/lots/${l.id}`]) sach(ok(await admin.get(p)), p);
+  const db = (await import('../src/db.js')).getDb();
+  if (db) for (const t of ['events', 'users', 'places', 'lots', 'settings', 'audit', 'phieu']) sach(db.prepare(`SELECT * FROM ${t}`).all(), t);
+});
+
+test('Mục 2. Mã nội bộ, tọa độ, số đo không bị nhận nhầm là số căn cước', async () => {
+  const { coCanCuoc } = await import('../src/api.js');
+  // Mã app tự sinh có lúc gồm toàn chữ số ở cuối; tọa độ điện thoại có lúc đủ 12 số lẻ.
+  for (const b of [{ grps: ['emjwx0k0123456789012'.slice(0, 20)] }, { ids: ['lmjwxk012345678901'] }, { photos: ['mjwxk012345678901a'] }, { lat: 9.012345678901, lng: '105.012345678901' }, { event: { lat: '9.012345678901' } }, { lay: { lmjwxk012345678901: '5' } }]) assert.equal(coCanCuoc(b), false, JSON.stringify(b));
+  for (const b of [{ note: '001099000123' }, { ids: ['001099000123'] }, { data: { viecLam: 'cccd001099000123' } }, { thu: [{ xa: '001 099 000 123' }] }, { placeId: 'CCCD001099000123' }, { certs: [{ so: '001099000123' }] }]) assert.equal(coCanCuoc(b), true, JSON.stringify(b));
 });
 
 // ===================== mục 3 =====================
@@ -284,9 +293,11 @@ test('Mục 4. Hủy ghép trả lại đúng kg từng lô, kể cả khi lô n
 
 test('Mục 4. Phiếu ngày ghi đủ kg lấy từ từng dòng thu mua, cộng lại không quá số đã mua', async () => {
   const r = ok(await admin.post('/api/phieu', { date: ymd(0), thu: [{ maHo: 'HP1', kg: '30' }, { maHo: 'HP2', kg: '20' }], dong: [{ tu: '1', kg: '10' }, { tu: '1-2', kg: '40' }] }));
-  const { getDb } = await import('../src/db.js');
-  const q = getDb().prepare("SELECT p.ma_ho, SUM(k.kg) s FROM lot_links k JOIN lots p ON p.id=k.parent WHERE p.ma_ho IN ('HP1','HP2') GROUP BY p.ma_ho ORDER BY 1").all();
-  assert.deepEqual(q.map((x) => [x.ma_ho, x.s]), [['HP1', 30], ['HP2', 20]], JSON.stringify(r).slice(0, 200));
+  assert.equal(r.boxes.length, 2);
+  for (const [maHo, kg] of [['HP1', 30], ['HP2', 20]]) {
+    const l = ok(await admin.get('/api/lots?limit=500')).lots.find((x) => x.maHo === maHo);
+    near((await chiTiet(l.id)).children.reduce((a, c) => a + c.kgLay, 0), kg, maHo);
+  }
 });
 
 // ===================== mục 5 =====================
@@ -407,6 +418,18 @@ test('Mục 7. Bảng 8 nhóm theo lô: nêu đúng nhóm thiếu, ô thiếu, h
   assert.deepEqual(n2.filter((z) => z.dat).length, 3);
 });
 
+test('Mục 7. Nhật ký ghi sau giờ thu hoạch: trong ngày thì tính, ghi bù thì tính theo ngày làm, việc vụ sau thì không', async () => {
+  const gio = (d, g) => `${ymd(d)}T${g}:00+07:00`;
+  const l = ok(await admin.post('/api/lots', { role: 'ho', event: { type: 'Thu hoạch', data: { maHo: 'HK75', kg: '10' }, at: gio(-5, '06:00') } })).lot;
+  const g = (type, data, at) => admin.post('/api/events', { role: 'ho', type, maHo: 'HK75', data, at });
+  ok(await g('Cho ăn', { thucAn: 'TRONG-NGAY' }, gio(-5, '17:00')));
+  ok(await g('Thả giống', { nguonGiong: 'GHI-BU', ngayTha: ymd(-90), soLuong: '100' }, gio(-2, '08:00')));
+  ok(await g('Cho ăn', { thucAn: 'VU-SAU' }, gio(-2, '08:00')));
+  ok(await g('Dùng thuốc, chế phẩm', { loaiSP: 'Chế phẩm sinh học', tenSP: 'THUOC-VU-SAU', ngayDung: ymd(-3) }, gio(-2, '08:00')));
+  const t = JSON.stringify((await chiTiet(l.id)).diary);
+  assert.match(t, /TRONG-NGAY/); assert.match(t, /GHI-BU/); assert.ok(!/VU-SAU/.test(t), t);
+});
+
 test('Mục 7. Gói 8 nhóm: bản nháp, không có giá, tọa độ, ô riêng, tên người ghi', async () => {
   const l = await loDu();
   const r = await admin.get(`/api/export/${l.id}/8-nhom.json`), g = ok(r);
@@ -438,7 +461,7 @@ test('Mục 8. Mọi chữ công khai của app đều có bản dịch Anh và 
   const en = (await import('../src/dich-en.js')).default, zh = (await import('../src/dich-zh.js')).default;
   const can = new Set(STAGES.flatMap((s) => [s.name, ...s.evs.flatMap((e) => [e.name, ...e.f.filter((f) => f.pub && !f.priv).flatMap((f) => [f.label, ...(f.opts || []), ...(f.sug || [])])])]));
   // Chữ cố định trên trang: mọi t('...') trong phần vẽ trang.
-  for (const m of fs.readFileSync(new URL('../src/render.js', import.meta.url), 'utf8').matchAll(/\b(?:t|fact)\('((?:[^'\\]|\\.)+)'/g)) can.add(m[1]);
+  for (const m of fs.readFileSync(path.resolve('src/render.js'), 'utf8').matchAll(/\b(?:t|fact)\('((?:[^'\\]|\\.)+)'/g)) can.add(m[1]);
   for (const k of can) { assert.ok(en[k], `thiếu bản Anh: ${k}`); assert.ok(zh[k], `thiếu bản Trung: ${k}`); }
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort());
   for (const [k, v] of [...Object.entries(en), ...Object.entries(zh)]) assert.deepEqual((v.match(/\{\w+\}/g) || []).sort(), (k.match(/\{\w+\}/g) || []).sort(), k);
@@ -460,9 +483,10 @@ test('Mục 8. Trang người mua ba thứ tiếng: chữ của app dịch hết
 });
 
 test('Mục 8. Chữ Trung Quốc chỉ nằm trong một tệp dịch', () => {
-  const goc = new URL('..', import.meta.url).pathname, sai = [];
-  const di = (d) => { for (const f of fs.readdirSync(path.join(goc, d), { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['node_modules', '.git', 'data', 'dist'].includes(f.name)) di(p); } else if (/\.(js|cjs|mjs|md|html|css|json|txt)$/.test(f.name) && p !== 'src/dich-zh.js' && /\p{Script=Han}/u.test(fs.readFileSync(path.join(goc, p), 'utf8'))) sai.push(p); } };
-  for (const d of ['src', 'public', 'docs']) if (fs.existsSync(path.join(goc, d))) di(d);
+  const goc = process.cwd(), sai = []; // mọi lệnh kiểm thử đều chạy từ thư mục gốc của kho mã
+  const di = (d) => { for (const f of fs.readdirSync(path.join(goc, d), { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) { if (!['node_modules', '.git', 'data', 'dist', 'ket-qua'].includes(f.name)) di(p); } else if (/\.(js|cjs|mjs|md|html|css|json|txt)$/.test(f.name) && p !== 'src/dich-zh.js' && /\p{Script=Han}/u.test(fs.readFileSync(path.join(goc, p), 'utf8'))) sai.push(p); } };
+  for (const d of ['src', 'public', 'docs', 'test', 'scripts']) di(d);
+  for (const f of ['README.md', 'HANDOFF.md']) assert.ok(!/\p{Script=Han}/u.test(fs.readFileSync(path.join(goc, f), 'utf8')), f);
   assert.deepEqual(sai, []);
 });
 

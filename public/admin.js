@@ -1,10 +1,12 @@
 // Trang quản lý của công ty: tổng quan, lô hàng, phiếu ngày, tem, người dùng và điểm, xuất dữ liệu, cài đặt.
 import {
   S, $, $$, esc, enc, fmt, showT, api, download, toast, go, live, vnNum, showVal, stageName, stagesOn, KIND, STATUS,
-  openDialog, confirmBox, ask, todayVN, uploadBlob, shrink, fmtMoney, TRA, moneyRowHtml, payDialog, payerHtml, payerWire, payerOf, apiKg,
+  openDialog, confirmBox, ask, todayVN, uploadBlob, shrink, fmtMoney, TRA, moneyRowHtml, payDialog, payerHtml, payerWire, payerOf, apiKg, layHtml, layWire, layRead,
 } from '/static/ui.js';
 import { openScanner } from '/static/scan.js';
 
+// Cơ sở đứng tên mã dùng chung ba trang xem với công ty, bỏ mọi nút ghi. Máy chủ cũng chặn, không chỉ ẩn nút.
+const chiXem = () => S.me.user.kind === 'coso';
 export async function page(name, arg, main, t) {
   main.innerHTML = '<p>Đang tải…</p>';
   const P = { 'tong-quan': dash, 'kiem-soat': control, lo: arg ? (m, tt) => lotPage(arg, m, tt) : lots, phieu, tien: moneyPage, tem: tags, nguoi: users, xuat: exportPage, 'cai-dat': settings };
@@ -55,13 +57,13 @@ function bindEvButtons(root, after) {
 
 // ---------- tổng quan ----------
 async function dash(main, t) {
-  const [d, p] = await Promise.all([api('/dashboard'), api('/pending')]);
+  const [d, p] = await Promise.all([api('/dashboard'), chiXem() ? { events: [] } : api('/pending')]);
   if (!live(t)) return;
   const f = d.figures;
   const by = Object.entries(d.byStage);
   const max = Math.max(1, ...by.map(([, n]) => n));
   main.innerHTML = `
-    ${d.setupMissing.length ? `<div class="bar">Trang công khai còn thiếu: ${esc(d.setupMissing.join(', '))}. <a href="/app/cai-dat" data-go>Điền ở Cài đặt</a></div>` : ''}
+    ${d.setupMissing.length && !chiXem() ? `<div class="bar">Trang công khai còn thiếu: ${esc(d.setupMissing.join(', '))}. <a href="/app/cai-dat" data-go>Điền ở Cài đặt</a></div>` : ''}
     <div class="figs">
       <div><b>${fmt(f.lots, 0)}</b><span>Lô, thùng đang theo dõi</span></div>
       <div><b>${fmt(f.kg, 1)}</b><span>Kg đang theo dõi</span></div>
@@ -72,27 +74,36 @@ async function dash(main, t) {
     </div>
     <div class="two">
       <div>
-        <h2>Chờ công ty xác nhận</h2>
+        ${chiXem() ? '' : `<h2>Chờ công ty xác nhận</h2>
         ${p.events.length ? `<ul class="tl" id="pend">${p.events.map((e) => `<li class="pend">
           <div class="h">${esc(e.type)} · ${esc(stageName(e.role))}</div>
           <div class="d">${showT(e.at, e.dateOnly)} · ${esc(e.by || '')}${e.lotCode ? ` · <a href="/app/lo/${enc(e.lotId)}" data-go>${esc(e.lotCode)}</a>` : e.maHo ? ` · hộ ${esc(e.maHo)}` : ''}</div>
           <div class="d">${placeLine(e) || 'Chưa có vị trí'}</div>
           ${dataDl(e)}${thumbs(e.photos)}${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
-          <div class="acts" style="margin-top:6px"><button class="sm dark" data-ok="${esc(e.id)}">Xác nhận</button><button class="sm danger" data-void="${esc(e.id)}">Hủy</button></div></li>`).join('')}</ul>` : '<p class="note">Không có lần ghi nào chờ xác nhận.</p>'}
+          <div class="acts" style="margin-top:6px"><button class="sm dark" data-ok="${esc(e.id)}">Xác nhận</button><button class="sm danger" data-void="${esc(e.id)}">Hủy</button></div></li>`).join('')}</ul>` : '<p class="note">Không có lần ghi nào chờ xác nhận.</p>'}`}
         <h2 style="margin-top:20px">Hàng đang ở khâu</h2>
         <div class="rows">${by.length ? by.map(([k, n]) => `<div class="r"><span>${esc(k === 'chua' ? 'Chưa ghi' : stageName(k))}</span><span class="t"><i style="width:${(n / max) * 100}%"></i></span><b>${n}</b></div>`).join('') : '<p class="note">Chưa có lô nào.</p>'}</div>
       </div>
       <div>
+        ${d.thuoc?.length ? `<h2>Thu hoạch trước ngày ngưng thuốc</h2><ul class="warns" id="thuoc" style="margin-bottom:20px">${d.thuoc.map((x) => `<li><b>Hộ ${esc(x.maHo)}</b>${esc(x.t)} <a href="/app/lo/${enc(x.lotId)}" data-go>${esc(x.lot)}</a></li>`).join('')}</ul>` : ''}
+        ${d.giay?.length ? `<h2>Giấy hết hạn hoặc còn dưới 30 ngày</h2><ul class="warns" id="giay" style="margin-bottom:20px">${d.giay.map((x) => `<li><b>${x.het ? 'Đã hết hạn' : 'Sắp hết hạn'}</b>${esc(x.t)}${x.lotId ? ` <a href="/app/lo/${enc(x.lotId)}" data-go>${esc(x.lot || 'Xem lô')}</a>` : x.placeId && !chiXem() ? ' <a href="/app/nguoi" data-go>Sửa ở điểm đăng ký</a>' : ''}</li>`).join('')}</ul>` : ''}
         <h2>Cần kiểm tra</h2>
         ${d.warnings.length ? `<ul class="warns">${d.warnings.map((w) => `<li><b>${esc(w.b || 'Lưu ý')}</b>${esc(w.t)} <a href="/app/lo/${enc(w.lotId)}" data-go>${esc(w.lot)}</a></li>`).join('')}</ul>` : '<ul class="warns"><li class="ok">Không có điểm nào cần kiểm tra.</li></ul>'}
         <h2 style="margin-top:20px">Lô cập nhật gần đây</h2>
         <div class="lots">${d.lots.slice(0, 15).map(lotItem).join('') || '<p class="note">Chưa có lô. Bắt đầu ở Phiếu ngày hoặc gửi đường dẫn cho các khâu.</p>'}</div>
       </div>
-    </div>`;
+    </div>${chiXem() ? '<div class="acts" style="margin-top:24px"><span class="note">Tài khoản này chỉ xem. Muốn đổi mật khẩu thì báo công ty.</span><button id="out" class="ghost">Đăng xuất</button></div>' : ''}`;
+  $('#out')?.addEventListener('click', dangXuat);
   bindEvButtons($('#pend') || main, () => dash(main, t));
 }
+async function dangXuat() {
+  await api('/logout', { method: 'POST' }).catch(() => {});
+  localStorage.removeItem('txc-me');
+  location.href = '/app';
+}
+const luongLo = (l) => (l.kind === 'giong' ? (l.soCon ? `${fmt(l.soCon, 0)} con` : '') : l.kg != null ? fmt(l.kg) + ' kg' : '');
 function lotItem(l) {
-  return `<a class="lot" href="/app/lo/${enc(l.id)}" data-go><span class="c">${esc(l.code)}</span><span class="k">${l.kg != null ? fmt(l.kg) + ' kg' : ''}</span>
+  return `<a class="lot" href="/app/lo/${enc(l.id)}" data-go><span class="c">${esc(l.code)}</span><span class="k">${luongLo(l)}</span>
     <span class="s">${esc(KIND[l.kind] || l.kind)}${l.stage ? ' · ' + esc(stageName(l.stage)) : ''}${l.maHo ? ' · hộ ' + esc(l.maHo) : ''}${l.buyer ? ' · ' + esc(l.buyer) : ''} · ${showT(l.updatedAt)}${l.warn ? ` <span class="tag w">${l.warn} lưu ý</span>` : ''}${l.confirmed === false ? ' <span class="tag w">chờ xác nhận</span>' : ''}</span></a>`;
 }
 
@@ -105,7 +116,7 @@ async function lots(main, t) {
       <select name="status" aria-label="Trạng thái" style="flex:1;min-width:150px">${[['active', 'Đang theo dõi'], ['', 'Tất cả'], ['da-gop', 'Đã gộp'], ['da-tach', 'Đã tách'], ['huy', 'Đã hủy']].map(([v, l]) => `<option value="${v}" ${(q.get('status') ?? 'active') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select name="kind" aria-label="Loại" style="flex:1;min-width:150px"><option value="">Mọi loại</option>${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${q.get('kind') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <button class="dark">Tìm</button></form>
-    <div class="acts" style="margin:12px 0"><a class="btn pri" href="/app/tao?khau=lai" data-go>Tạo lô</a><button id="mg" disabled>Gộp các lô đã chọn</button><span class="note" id="cnt"></span></div>
+    <div class="acts" style="margin:12px 0">${chiXem() ? '' : '<a class="btn pri" href="/app/tao?khau=lai" data-go>Tạo lô</a><button id="mg" disabled>Gộp các lô đã chọn</button>'}<span class="note" id="cnt"></span></div>
     <div class="lots" id="ll"><p>Đang tải…</p></div>`;
   $('#lf').onsubmit = (e) => {
     e.preventDefault();
@@ -115,23 +126,33 @@ async function lots(main, t) {
   const r = await api(`/lots?${new URLSearchParams({ q: q.get('q') || '', status: q.get('status') ?? 'active', kind: q.get('kind') || '', limit: 300 })}`);
   if (!live(t)) return;
   $('#ll').innerHTML = r.lots.length ? r.lots.map((l) => `<div class="lot" style="cursor:default">
-      <span class="c"><label style="display:inline-flex;gap:10px;align-items:center"><input type="checkbox" data-id="${esc(l.id)}" aria-label="Chọn ${esc(l.code)}"><a href="/app/lo/${enc(l.id)}" data-go>${esc(l.code)}</a></label></span>
-      <span class="k">${l.kg != null ? fmt(l.kg) + ' kg' : ''}</span>
+      <span class="c"><label style="display:inline-flex;gap:10px;align-items:center">${chiXem() || l.kind === 'giong' ? '' : `<input type="checkbox" data-id="${esc(l.id)}" aria-label="Chọn ${esc(l.code)}">`}<a href="/app/lo/${enc(l.id)}" data-go>${esc(l.code)}</a></label></span>
+      <span class="k">${luongLo(l)}</span>
       <span class="s">${esc(KIND[l.kind] || l.kind)} · ${esc(STATUS[l.status] || l.status)}${l.stage ? ' · ' + esc(stageName(l.stage)) : ''}${l.maHo ? ' · hộ ' + esc(l.maHo) : ''}${l.buyer ? ' · ' + esc(l.buyer) : ''} · ${showT(l.updatedAt)}${!l.confirmed ? ' <span class="tag w">chờ xác nhận</span>' : ''}</span></div>`).join('') : '<p class="note">Không có lô nào.</p>';
   $('#cnt').textContent = `${r.lots.length} lô`;
+  if (chiXem()) return;
   const sel = () => $$('#ll input:checked').map((i) => i.dataset.id);
   $('#ll').addEventListener('change', () => { $('#mg').disabled = sel().length < 2; });
   $('#mg').onclick = async () => {
     const ids = sel();
-    const d = openDialog(`<h3>Gộp ${ids.length} lô</h3><form method="dialog" class="home">
+    // Hỏi lại số kg còn của từng lô ngay lúc gộp, vì danh sách có thể đã cũ.
+    let ds;
+    try { ds = (await Promise.all(r.lots.filter((l) => ids.includes(l.id)).map((l) => api(`/lookup/${enc(l.code)}`)))).map((x) => x.lot); } catch (e) { toast(e.message, 6000); return; }
+    const het = ds.filter((l) => l.kgCon != null && !(l.kgCon > 0));
+    if (het.length) { toast(`${het.map((l) => l.code).join(', ')} đã lấy hết kg, bỏ chọn rồi gộp lại.`, 6000); return; }
+    const d = openDialog(`<h3>Gộp ${ids.length} lô</h3><form method="dialog" class="home" novalidate>
+      <div id="mLay"><b id="mTong"></b><p class="note">Chỉ lấy một phần thì sửa số kg; phần còn lại vẫn nằm ở lô cũ.</p>${layHtml(ds)}</div>
       <label class="f"><span>Gộp thành</span><select name="kind"><option value="lo">Một lô hàng</option><option value="thung">Một thùng</option><option value="xuat">Một lô xuất</option></select></label>
       <label class="f"><span>Khâu thực hiện</span><select name="role">${stagesOn().filter((s) => s.canMerge || ['vua', 'goi', 'xk'].includes(s.id)).map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
       <label class="f"><span>Khách mua</span><input name="buyer"></label><label class="f"><span>Nơi đóng</span><input name="packer"></label>
       <div class="acts"><button class="pri" value="ok">Gộp lô</button><button type="button" data-close>Thôi</button></div></form>`);
-    const f = d.el.querySelector('form');
+    const f = d.el.querySelector('form'), ml = $('#mLay', d.el);
+    layWire(ml, ds, (n, kg) => { $('#mTong', d.el).textContent = `Lô mới nặng ${fmt(kg)} kg`; });
+    let lay = {};
+    f.addEventListener('submit', (e) => { if (e.submitter?.value !== 'ok') return; lay = layRead(ml, ds); if (!lay) e.preventDefault(); });
     if ((await d.closed) !== 'ok') return;
     try {
-      const res = await api('/lots/merge', { method: 'POST', body: { ids, kind: f.kind.value, role: f.role.value, buyer: f.buyer.value, packer: f.packer.value } });
+      const res = await api('/lots/merge', { method: 'POST', body: { ids, lay, kind: f.kind.value, role: f.role.value, buyer: f.buyer.value, packer: f.packer.value } });
       toast(`Đã gộp thành ${res.lot.code}.`);
       go(`/app/lo/${enc(res.lot.id)}`);
     } catch (e) { toast(e.message, 6000); }
@@ -145,42 +166,46 @@ async function lotPage(id, main, t) {
   const l = d.lot;
   const qrText = `${S.me.baseUrl}/q/${l.code}`;
   const fact = (k, v) => (v ? `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>` : '');
+  const g = l.giong, xem = chiXem();
+  const nut = (html) => (xem ? '' : html);
   const evs = [...d.events].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   main.innerHTML = `<p><a href="/app/lo" data-go>← Lô hàng</a></p>
     <div class="lothead"><div>
       <h2 style="word-break:break-all">${esc(l.code)}</h2>
       <p><span class="tag">${esc(KIND[l.kind] || l.kind)}</span><span class="tag ${l.status === 'huy' ? 'r' : ''}">${esc(STATUS[l.status] || l.status)}</span>${!l.confirmed ? '<span class="tag w">Chờ xác nhận</span>' : ''}${d.stage.cur ? `<span class="tag g">Đang ở: ${esc(stageName(d.stage.cur))}</span>` : ''}</p>
-      <div class="figs sm" style="margin:10px 0">${fact('Khối lượng hiện tại', l.curKg != null ? fmt(l.curKg) + ' kg' : l.kg != null ? fmt(l.kg) + ' kg' : '')}${l.curKg != null && l.kg != null && Math.abs(l.curKg - l.kg) > 0.05 ? fact('Lúc tạo lô', fmt(l.kg) + ' kg') : ''}${fact('Số thùng', l.boxes ? fmt(l.boxes, 0) : '')}${fact('Số hộ', d.hoCount ? String(d.hoCount) : '')}${fact('Mã hộ', l.maHo ? `${l.maHo}${l.xa ? ' · ' + l.xa : ''}` : '')}${fact('Khách mua', l.buyer)}${fact('Nơi đóng', l.packer)}</div>
+      <div class="figs sm" style="margin:10px 0">${g ? fact('Mã trại giống', g.maTrai) + fact('Mã lứa giống', g.maLua) + fact('Số con xuất', fmt(g.soCon, 0)) + fact('Số con chưa thả', fmt(g.conLai, 0)) : ''}${l.kgCon != null && l.curKg != null && Math.abs(l.kgCon - l.curKg) > 0.005 ? fact('Còn lấy được', fmt(l.kgCon) + ' kg') : ''}${fact('Khối lượng hiện tại', l.curKg != null ? fmt(l.curKg) + ' kg' : l.kg != null ? fmt(l.kg) + ' kg' : '')}${l.curKg != null && l.kg != null && Math.abs(l.curKg - l.kg) > 0.05 ? fact('Lúc tạo lô', fmt(l.kg) + ' kg') : ''}${fact('Số thùng', l.boxes ? fmt(l.boxes, 0) : '')}${fact('Số hộ', d.hoCount ? String(d.hoCount) : '')}${fact('Mã hộ', l.maHo ? `${l.maHo}${l.xa ? ' · ' + l.xa : ''}` : '')}${fact('Khách mua', l.buyer)}${fact('Nơi đóng', l.packer)}</div>
       <p class="note">${esc(l.product || '')}${l.sci ? ' (' + esc(l.sci) + ')' : ''} · ${esc(l.source || '')} · tạo ${showT(l.createdAt)}</p>
       <div class="acts">
-        <a class="btn pri" href="/app/ghi/${enc(l.code)}" data-go>Ghi khâu</a>
-        <a class="btn" href="/in/tem?lot=${enc(l.id)}" target="_blank" rel="noopener">In tem</a>
+        ${g ? '' : nut(`<a class="btn pri" href="/app/ghi/${enc(l.code)}" data-go>Ghi khâu</a>`)}
+        ${nut(`<a class="btn" href="/in/tem?lot=${enc(l.id)}" target="_blank" rel="noopener">In tem</a>`)}
         <a class="btn" href="/xem/${enc(l.code)}" target="_blank" rel="noopener">Trang công khai</a>
-        <button data-a="edit">Sửa thông tin, chứng từ</button>
+        ${g ? '' : `${nut(`<button data-a="edit">Sửa thông tin, chứng từ</button>
         <button data-a="boxes">Chia thùng, tạo tem</button>
-        <button data-a="split">Tách lô</button>
-        <button data-a="print">In biểu mẫu để ký</button>
+        <button data-a="split">Tách lô</button>`)}
+        <button data-a="print">${xem ? 'In bảng kê, phiếu lô' : 'In biểu mẫu để ký'}</button>`}
         <a class="btn ghost" href="/api/export/${enc(l.id)}.json?dl=1">Tải JSON</a>
         <a class="btn ghost" href="/api/export/${enc(l.id)}.csv">Tải CSV</a>
       </div></div>
-      <div class="qr"><img src="/api/qr.svg?text=${enc(qrText)}" alt="Mã QR của ${esc(l.code)}"><div class="note" style="text-align:center;max-width:170px">${d.tags.length ? `${d.tags.length} tem · ${d.tags.filter((x) => x.printed).length} đã in · ${d.tags.reduce((a, x) => a + (x.scans || 0), 0)} lượt khách quét` : 'Chưa có tem'}</div></div>
+      ${nut(`<div class="qr"><img src="/api/qr.svg?text=${enc(qrText)}" alt="Mã QR của ${esc(l.code)}"><div class="note" style="text-align:center;max-width:170px">${d.tags.length ? `${d.tags.length} tem · ${d.tags.filter((x) => x.printed).length} đã in · ${d.tags.reduce((a, x) => a + (x.scans || 0), 0)} lượt khách quét` : 'Chưa có tem'}</div></div>`)}
     </div>
     ${d.warnings.length ? `<h3>Cần kiểm tra</h3><ul class="warns">${d.warnings.map((w) => `<li><b>${esc(w.b || 'Lưu ý')}</b>${esc(w.t)}</li>`).join('')}</ul>` : '<ul class="warns" style="margin-top:12px"><li class="ok">Không thấy điểm cần kiểm tra.</li></ul>'}
+    ${d.nhom8 ? bang8(d.nhom8, l) : ''}
     ${d.control ? `<div class="card white" style="margin-top:14px" id="ksCard"><h3 style="margin-top:0">Kiểm soát sản lượng của chuỗi hàng này</h3>${chainDetail(d.control, l.id)}</div>` : ''}
     <div class="two" style="margin-top:18px">
       <div><h3>Hành trình</h3>
         ${evs.length ? `<ul class="tl" id="tl">${evs.map((e) => `<li class="${e.void ? 'void' : !e.confirmed ? 'pend' : ''}">
           <div class="h">${esc(e.type)} · ${esc(stageName(e.role))}${e.lotCode && e.lotCode !== l.code ? ` · <span class="note">${esc(e.lotCode)}</span>` : ''}</div>
-          <div class="d">${showT(e.at, e.dateOnly)} · ${esc(e.by || '')}${e.via === 'phieu' ? ' · phiếu ngày' : e.via === 'nhieu-thung' ? ' · ghi nhiều thùng' : e.via === 'kiem-soat' ? ' · việc nội bộ, không hiện công khai' : e.via === 'sua-kg' ? ' · đính chính, không hiện công khai' : ''}</div>
+          <div class="d">${showT(e.at, e.dateOnly)} · ${esc(e.by || '')}${e.via === 'phieu' ? ' · phiếu ngày' : e.via === 'nhieu-thung' ? ' · ghi nhiều thùng' : e.via === 'kiem-soat' ? ' · việc nội bộ, không hiện công khai' : e.via === 'sua-kg' ? ' · đính chính, không hiện công khai' : e.via === 'lay-ghep' || e.via === 'tra-ghep' ? ' · app tự ghi khi ghép lô' : ''}</div>
           <div class="d">${placeLine(e) || 'Chưa có vị trí'}</div>
           ${dataDl(e)}${thumbs(e.photos)}${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}
-          ${e.void ? `<span class="tag r">Đã hủy: ${esc(e.voidReason || '')}</span>` : !e.confirmed ? `<div class="acts" style="margin-top:6px"><button class="sm dark" data-ok="${esc(e.id)}">Xác nhận</button><button class="sm danger" data-void="${esc(e.id)}">Hủy</button></div>` : `<button class="sm ghost" data-void="${esc(e.id)}" style="margin-top:4px">Hủy lần ghi</button>`}
+          ${e.void ? `<span class="tag r">Đã hủy: ${esc(e.voidReason || '')}</span>` : xem ? (e.confirmed ? '' : '<span class="tag w">Chờ xác nhận</span>') : ['lay-ghep', 'tra-ghep'].includes(e.via) ? '' : !e.confirmed ? `<div class="acts" style="margin-top:6px"><button class="sm dark" data-ok="${esc(e.id)}">Xác nhận</button><button class="sm danger" data-void="${esc(e.id)}">Hủy</button></div>` : `<button class="sm ghost" data-void="${esc(e.id)}" style="margin-top:4px">Hủy lần ghi</button>`}
         </li>`).join('')}</ul>` : '<p class="note">Chưa có lần ghi.</p>'}
         ${d.diary.length ? `<h3>Nhật ký ao</h3><ul class="tl">${d.diary.map((e) => `<li class="${!e.confirmed ? 'pend' : ''}"><div class="h">${esc(e.type)} · hộ ${esc(e.maHo)}</div><div class="d">${showT(e.at, e.dateOnly)}</div>${dataDl(e)}</li>`).join('')}</ul>` : ''}
       </div>
       <div>
-        <h3>Nguồn gốc</h3>${d.tree.length ? tree(d.tree) : `<p class="note">${l.maHo ? `Lô gốc của hộ ${esc(l.maHo)}.` : 'Lô gốc, không gộp từ lô nào.'}</p>`}
-        ${d.children.length ? `<h3>Đã chia, gộp thành</h3><div class="lots">${d.children.map((c) => `<a class="lot" href="/app/lo/${enc(c.id)}" data-go><span class="c">${esc(c.code)}</span><span class="k">${fmt(c.kg)} kg</span><span class="s">${esc(KIND[c.kind] || c.kind)}</span></a>`).join('')}</div>` : ''}
+        ${d.giong?.length ? `<h3>Lô cua giống</h3><div class="lots" style="margin-bottom:14px">${d.giong.map((x) => `<a class="lot" href="/app/lo/${enc(x.id)}" data-go><span class="c">${esc(x.code)}</span><span class="k">${x.soCon ? fmt(x.soCon, 0) + ' con' : ''}</span><span class="s">${esc([x.source, x.maHo ? 'hộ ' + x.maHo : '', x.soTha ? `thả ${fmt(x.soTha, 0)} con` : ''].filter(Boolean).join(' · '))}</span></a>`).join('')}</div>` : ''}
+        <h3>Nguồn gốc</h3>${g ? '<p class="note">Lô cua giống, khâu đầu chuỗi.</p>' : d.tree.length ? tree(d.tree) : `<p class="note">${l.maHo ? `Lô gốc của hộ ${esc(l.maHo)}.` : 'Lô gốc, không gộp từ lô nào.'}</p>`}
+        ${d.children.length ? `<h3>Đã chia, gộp thành</h3><div class="lots">${d.children.map((c) => `<a class="lot" href="/app/lo/${enc(c.id)}" data-go><span class="c">${esc(c.code)}</span><span class="k">${c.motPhan ? `lấy ${fmt(c.kgLay)} kg` : `${fmt(c.kg)} kg`}</span><span class="s">${esc(KIND[c.kind] || c.kind)}${c.motPhan ? ` · lô này nặng ${fmt(c.kg)} kg` : ''}</span></a>`).join('')}</div>` : ''}
         <h3>Bản đồ các lần ghi</h3>${mapSvg(evs.filter((e) => !e.void), d.places)}
         <h3>Chứng từ</h3>${l.docs.length ? `<table><thead><tr><th>Chứng từ</th><th>Kg</th><th>Mã HS</th></tr></thead><tbody>${l.docs.map((x) => `<tr><td>${esc(x.ten)}${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}</td><td>${fmt(x.kg)}</td><td>${esc(x.hs || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="note">Chưa ghi chứng từ. Bấm Sửa thông tin, chứng từ.</p>'}
         ${l.checks.length ? `<h3>Kết quả kiểm tra</h3><ul>${l.checks.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
@@ -189,11 +214,27 @@ async function lotPage(id, main, t) {
     </div>`;
   const again = () => lotPage(id, main, t);
   bindEvButtons($('#tl') || main, again);
-  main.querySelector('[data-a="edit"]').onclick = () => editLot(l, again);
-  main.querySelector('[data-a="boxes"]').onclick = () => makeBoxes(l, again);
-  main.querySelector('[data-a="split"]').onclick = () => splitLot(l, again);
-  main.querySelector('[data-a="print"]').onclick = () => printMenu(l);
+  const bam = (a, fn) => main.querySelector(`[data-a="${a}"]`)?.addEventListener('click', fn);
+  bam('edit', () => editLot(l, again));
+  bam('boxes', () => makeBoxes(l, again));
+  bam('split', () => splitLot(l, again));
+  bam('print', () => printMenu(l));
   bindChain($('#ksCard'), again);
+}
+
+// Bảng đủ hay thiếu 8 nhóm dữ liệu của một lô.
+const TT8 = { du: ['g', 'Đủ'], thieu: ['w', 'Thiếu'], chua: ['r', 'Chưa có'] };
+function nutGoi8(id) {
+  return `<div class="acts" style="margin-top:10px"><a class="btn" href="/api/export/${enc(id)}/8-nhom.json">Tải gói 8 nhóm (JSON)</a><a class="btn" href="/api/export/${enc(id)}/8-nhom.csv">Tải gói 8 nhóm (CSV)</a></div>`;
+}
+function bang8(b, l) {
+  return `<details class="card white" style="margin-top:14px" id="n8" ${b.du < 8 ? 'open' : ''}><summary><b>8 nhóm dữ liệu truy xuất: đủ ${b.du}/8</b></summary>
+    <div class="scroll"><table class="stack"><thead><tr><th>Nhóm</th><th>Tình trạng</th><th>Còn thiếu</th></tr></thead><tbody>${b.nhom.map((n) => {
+    const tt = TT8[n.trangThai], thieu = n.muc.filter((m) => m.batBuoc && !m.dat), them = n.muc.filter((m) => !m.batBuoc && !m.dat);
+    return `<tr><td data-l="Nhóm"><b>${n.so}. ${esc(n.ten)}</b></td><td data-l="Tình trạng"><span class="tag ${tt[0]}">${tt[1]}</span></td><td data-l="Còn thiếu">${thieu.map((m) => `<div>${esc(m.ten)}${m.thieu?.length ? ` <span class="note">(${esc(m.thieu.slice(0, 6).join(', '))}${m.thieu.length > 6 ? ` và ${m.thieu.length - 6} nơi khác` : ''})</span>` : ''}</div>`).join('') || 'Không thiếu'}${them.length ? `<div class="note">Nên có thêm: ${esc(them.map((m) => m.ten).join(', '))}</div>` : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>
+    <p class="note">${esc(b.ghiChu)}</p>${nutGoi8(l.id)}
+    <p class="note">Gói tải về là bản nháp, đã bỏ giá, tọa độ và các ô riêng.</p></details>`;
 }
 
 // Chọn biểu mẫu cần in từ một lô.
@@ -201,14 +242,14 @@ function printMenu(l) {
   openDialog(`<h3>In biểu mẫu từ ${esc(l.code)}</h3>
     <p class="note">Mở trang in khổ A4, có chỗ ký tên. In ra giấy hoặc lưu thành PDF. Đây là mẫu chung của app; khi công ty có mẫu riêng thì thay theo mẫu của công ty.</p>
     <div class="home">
-      <a class="tile light" href="/in/giao-nhan?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Biên bản giao nhận hàng</b><small>Bên giao, bên nhận, số thùng, số kg, tình trạng hàng</small></span></a>
+      ${chiXem() ? '' : `<a class="tile light" href="/in/giao-nhan?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Biên bản giao nhận hàng</b><small>Bên giao, bên nhận, số thùng, số kg, tình trạng hàng</small></span></a>`}
       <a class="tile light" href="/in/bang-ke?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Bảng kê nguồn gốc nguyên liệu</b><small>Từng hộ nuôi, ngày mua, số kg góp vào lô này</small></span></a>
       <a class="tile light" href="/in/phieu-lo?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Phiếu theo dõi lô</b><small>Toàn bộ hành trình qua các khâu, khối lượng từng lần ghi</small></span></a>
-      <a class="tile light" href="/in/tem?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Tem QR</b><small>Tem dán thùng, dán bao</small></span></a>
+      ${chiXem() ? '' : `<a class="tile light" href="/in/tem?lot=${enc(l.id)}" target="_blank" rel="noopener"><span><b>Tem QR</b><small>Tem dán thùng, dán bao</small></span></a>`}
     </div><div class="acts" style="margin-top:12px"><button data-close>Đóng</button></div>`);
 }
 function tree(nodes) {
-  return `<ul class="tree">${nodes.map((n) => `<li><a href="/app/lo/${enc(n.id)}" data-go>${esc(n.code)}</a> · ${esc(KIND[n.kind] || n.kind || '')}${n.kg != null ? ' · ' + fmt(n.kg) + ' kg' : ''}${n.maHo ? ` · hộ ${esc(n.maHo)}${n.xa ? ', ' + esc(n.xa) : ''}` : ''}${n.parents?.length ? tree(n.parents) : ''}</li>`).join('')}</ul>`;
+  return `<ul class="tree">${nodes.map((n) => `<li><a href="/app/lo/${enc(n.id)}" data-go>${esc(n.code)}</a> · ${esc(KIND[n.kind] || n.kind || '')}${n.motPhan ? ` · lấy ${fmt(n.kgLay)} kg trong ${fmt(n.kg)} kg` : n.kg != null ? ' · ' + fmt(n.kg) + ' kg' : ''}${n.maHo ? ` · hộ ${esc(n.maHo)}${n.xa ? ', ' + esc(n.xa) : ''}` : ''}${n.parents?.length ? tree(n.parents) : ''}</li>`).join('')}</ul>`;
 }
 
 // Bản đồ đơn giản bằng hình vẽ, không cần mạng ngoài.
@@ -368,7 +409,7 @@ function chainDetail(c, lotId) {
       <td data-l="Lý do">${p.goc ? 'Công ty đính chính số mua vào: ' : p.dinhChinh ? 'Công ty đính chính: ' : ''}${esc(p.lyDo || '')}${p.kgLoi ? `${p.lyDo ? ' · ' : ''}loại ra ${fmt(p.kgLoi)} kg` : ''}${p.haoCB ? `${p.lyDo || p.kgLoi ? ' · ' : ''}hao khi sơ chế, chế biến ${fmt(p.haoCB)} kg` : ''}${!p.lyDo && !p.kgLoi && !p.haoCB ? '<span class="tag w">chưa có lý do</span>' : ''}</td><td data-l="Người ghi">${esc(p.by || '')}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="note">Không có điểm chênh khối lượng nào giữa các lần ghi.</p>'}
     <p style="margin-top:10px">${signLine(c)}</p>
-    <div class="acts"><button class="sm dark" data-sign="${esc(lotId || c.id)}" data-kq="dat">Ghi kiểm soát: Đạt</button><button class="sm" data-sign="${esc(lotId || c.id)}" data-kq="chua-dat">Ghi: Chưa đạt</button>
+    <div class="acts">${chiXem() ? '' : `<button class="sm dark" data-sign="${esc(lotId || c.id)}" data-kq="dat">Ghi kiểm soát: Đạt</button><button class="sm" data-sign="${esc(lotId || c.id)}" data-kq="chua-dat">Ghi: Chưa đạt</button>`}
       <a class="btn sm ghost" href="/in/phieu-lo?lot=${enc(lotId || c.id)}" target="_blank" rel="noopener">In phiếu theo dõi lô</a></div>`;
 }
 function bindChain(root, after) {
@@ -669,12 +710,12 @@ async function tags(main, t) {
   const drawLoai = () => {
     $('#loai').innerHTML = `<h3>Mã cố định theo loại cua</h3>
       <p class="note">Dùng cho tem nhỏ buộc vào từng con: mọi con cùng loại mang chung một mã. Người mua quét thấy loại cua, vùng nuôi và cơ sở chịu trách nhiệm. Muốn xem hành trình từng lô thì quét tem trên thùng.</p>
-      ${types.map((x, i) => `<div class="prow d" data-i="${i}"><span class="n">${esc(x.code || 'Mới')}</span><input data-t="name" value="${esc(x.name)}" placeholder="Tên loại, ví dụ Cua gạch" aria-label="Tên loại ${i + 1}"><input data-t="note" value="${esc(x.note || '')}" placeholder="Mô tả ngắn (không bắt buộc)" aria-label="Mô tả loại ${i + 1}"><button class="sm ghost" type="button" data-rmt="${i}" aria-label="Bỏ loại ${i + 1}">✕</button></div>`).join('')}
+      ${types.map((x, i) => `<div class="prow d l" data-i="${i}"><span class="n">${esc(x.code || 'Mới')}</span><input data-t="name" value="${esc(x.name)}" placeholder="Tên loại, ví dụ Cua gạch" aria-label="Tên loại ${i + 1}"><input data-t="note" value="${esc(x.note || '')}" placeholder="Mô tả ngắn (không bắt buộc)" aria-label="Mô tả loại ${i + 1}"><input data-t="gtin" value="${esc(x.gtin || '')}" placeholder="Mã GTIN đã được cấp (nếu có)" inputmode="numeric" aria-label="Mã GTIN loại ${i + 1}"><button class="sm ghost" type="button" data-rmt="${i}" aria-label="Bỏ loại ${i + 1}">✕</button></div>`).join('')}
       <div class="acts"><button class="sm" type="button" id="addT">Thêm loại</button>${common.filter((n) => n !== 'Lẫn loại' && !types.some((x) => x.name === n)).length ? '<button class="sm ghost" type="button" id="addCommon">Thêm các loại thường gặp</button>' : ''}<button class="dark" type="button" id="saveT">Lưu danh sách loại</button></div>
       ${types.some((x) => x.code) ? `<div class="acts" style="margin-top:10px"><label class="f" style="max-width:160px"><span>Số tem mỗi loại</span><input id="nT" inputmode="numeric" value="20"></label><button class="pri" type="button" id="printT">In tem theo loại</button></div>` : ''}`;
     $$('#loai [data-t]').forEach((i) => { i.oninput = () => { types[+i.closest('[data-i]').dataset.i][i.dataset.t] = i.value; }; });
     $$('#loai [data-rmt]').forEach((b) => { b.onclick = () => { types.splice(+b.dataset.rmt, 1); drawLoai(); }; });
-    $('#addT').onclick = () => { types.push({ code: '', name: '', note: '' }); drawLoai(); $('#loai .prow:last-of-type input').focus(); };
+    $('#addT').onclick = () => { types.push({ code: '', name: '', note: '' }); drawLoai(); $$('#loai .prow').at(-1).querySelector('input').focus(); };
     $('#addCommon')?.addEventListener('click', () => { for (const n of common) if (n !== 'Lẫn loại' && !types.some((x) => x.name === n)) types.push({ code: '', name: n, note: '' }); drawLoai(); });
     $('#saveT').onclick = async () => {
       try {
@@ -730,10 +771,10 @@ function pickLot(title) {
 }
 
 // ---------- người dùng, điểm ----------
-const KINDU = { worker: 'Người ở khâu', farmer: 'Hộ nuôi', helper: 'Người ghi giúp hộ', admin: 'Tài khoản công ty' };
-const roleOf = (u) => (u.kind === 'worker' ? stageName(u.role) : u.kind === 'farmer' ? `Hộ ${u.maHo || ''}${u.xa ? ' · ' + u.xa : ''}` : u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ` : 'Công ty');
+const KINDU = { worker: 'Người ở khâu', farmer: 'Hộ nuôi', helper: 'Người ghi giúp hộ', coso: 'Cơ sở đứng tên mã (chỉ xem)', admin: 'Tài khoản công ty' };
+const roleOf = (u) => (u.kind === 'worker' ? stageName(u.role) : u.kind === 'farmer' ? `Hộ ${u.maHo || ''}${u.xa ? ' · ' + u.xa : ''}` : u.kind === 'helper' ? `Ghi giúp ${u.households.length} hộ` : u.kind === 'coso' ? 'Xem mọi lô, không thấy tiền, người dùng, cài đặt' : 'Công ty');
 async function users(main, t) {
-  const [r, pl] = await Promise.all([api('/users'), api('/places')]);
+  const [r, pl, ck] = await Promise.all([api('/users'), api('/places'), api('/cong-khai')]);
   if (!live(t)) return;
   S.me.places = pl.places;
   const places = pl.places;
@@ -742,17 +783,21 @@ async function users(main, t) {
     <div class="bar info">Mỗi người một đường dẫn riêng, gửi qua Zalo. Người nhận bấm là vào, không cần mật khẩu. Ai cầm đường dẫn là ghi được dưới tên người đó, nên dặn không chuyển cho người khác. Mất máy hoặc lộ đường dẫn thì bấm Đổi đường dẫn. App chỉ lưu tên gọi và mã hộ, không lưu số căn cước, số điện thoại.</div>
     <div class="acts" style="margin-bottom:10px"><button class="pri" id="addU">Thêm người</button></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Tên gọi</th><th>Vai trò</th><th>Điểm</th><th>Duyệt</th><th>Lần vào gần nhất</th><th></th></tr></thead><tbody>
-    ${r.users.map((u) => `<tr style="${u.active ? '' : 'opacity:.55'}"><td data-l="Tên"><b>${esc(u.name)}</b>${u.note ? `<div class="note">${esc(u.note)}</div>` : ''}</td><td data-l="Vai trò">${esc(KINDU[u.kind])}<div class="note">${esc(roleOf(u))}</div></td><td data-l="Điểm">${esc(pname(u.placeId))}</td><td data-l="Duyệt">${u.kind === 'admin' ? '' : u.needsApproval ? 'Chờ công ty duyệt' : 'Hiện ngay'}</td><td data-l="Lần vào">${u.lastSeen ? showT(u.lastSeen) : 'Chưa'}</td>
+    ${r.users.map((u) => `<tr style="${u.active ? '' : 'opacity:.55'}"><td data-l="Tên"><b>${esc(u.name)}</b>${u.note ? `<div class="note">${esc(u.note)}</div>` : ''}</td><td data-l="Vai trò">${esc(KINDU[u.kind])}<div class="note">${esc(roleOf(u))}</div></td><td data-l="Điểm">${esc(pname(u.placeId))}</td><td data-l="Duyệt">${u.kind === 'admin' || u.kind === 'coso' ? '' : u.needsApproval ? 'Chờ công ty duyệt' : 'Hiện ngay'}</td><td data-l="Lần vào">${u.lastSeen ? showT(u.lastSeen) : 'Chưa'}</td>
       <td><div class="acts">${u.link ? `<button class="sm dark" data-share="${esc(u.id)}">Gửi đường dẫn</button><button class="sm ghost" data-relink="${esc(u.id)}">Đổi đường dẫn</button>` : ''}<button class="sm ghost" data-edit="${esc(u.id)}">Sửa</button><button class="sm ghost" data-act="${esc(u.id)}">${u.active ? 'Tắt' : 'Bật lại'}</button></div></td></tr>`).join('')}
     </tbody></table></div>
     <h2 style="margin-top:24px">Điểm đăng ký</h2>
     <p class="note">Ao nuôi, điểm gom, vựa, xưởng, kho, cửa khẩu. Mỗi điểm có mã địa điểm. Lần ghi ở gần điểm nào (trong bán kính cài đặt) tự nhận mã của điểm đó.</p>
     <div class="acts" style="margin-bottom:10px"><button class="pri" id="addP">Thêm điểm</button></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Mã địa điểm</th><th>Tên</th><th>Khâu</th><th>Tọa độ</th><th>Mã hộ, xã</th><th></th></tr></thead><tbody>
-    ${places.map((p) => `<tr><td data-l="Mã">${esc(p.code)}</td><td data-l="Tên">${esc(p.name)}<div class="note">${p.kind === 'ao' ? 'Ao nuôi' : 'Điểm'}${p.address ? ' · ' + esc(p.address) : ''}</div></td><td data-l="Khâu">${esc(stageName(p.role) || '')}</td><td data-l="Tọa độ">${p.lat != null ? `<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</a>` : '<span class="tag w">Chưa có</span>'}</td><td data-l="Hộ">${esc([p.maHo, p.xa].filter(Boolean).join(' · '))}</td><td><button class="sm ghost" data-pedit="${esc(p.id)}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="6" class="note">Chưa có điểm nào.</td></tr>'}
-    </tbody></table></div>`;
+    ${places.map((p) => `<tr><td data-l="Mã">${esc(p.code)}</td><td data-l="Tên">${esc(p.name)}<div class="note">${p.kind === 'ao' ? 'Ao nuôi' : 'Điểm'}${p.address ? ' · ' + esc(p.address) : ''}${p.gln ? ' · GLN ' + esc(p.gln) : ''}</div></td><td data-l="Khâu">${esc(stageName(p.role) || '')}</td><td data-l="Tọa độ">${p.lat != null ? `<a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener">${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</a>` : '<span class="tag w">Chưa có</span>'}</td><td data-l="Hộ">${esc([p.maHo, p.xa].filter(Boolean).join(' · '))}</td><td><button class="sm ghost" data-pedit="${esc(p.id)}">Sửa</button></td></tr>`).join('') || '<tr><td colspan="6" class="note">Chưa có điểm nào.</td></tr>'}
+    </tbody></table></div>
+    <h2 style="margin-top:24px">Mã hộ trên trang người mua</h2>
+    <p class="note">Hộ tự chọn trong app, hoặc công ty ghi thay theo lời hộ. Hộ không đồng ý thì trang người mua, tem và gói 8 nhóm không có mã hộ; công ty vẫn thấy. Hộ chưa trả lời thì mã hộ đang hiện như trước.</p>
+    ${ck.ds.length ? `<div class="scroll"><table class="stack" id="ckt"><thead><tr><th>Mã hộ</th><th>Hộ trả lời</th><th>Ngày ghi</th></tr></thead><tbody>${ck.ds.map((x) => `<tr><td data-l="Mã hộ">${esc(x.maHo)}</td><td data-l="Trả lời"><select data-ck="${esc(x.maHo)}" aria-label="Hộ ${esc(x.maHo)} trả lời">${x.dongY == null ? '<option value="" selected>Chưa trả lời</option>' : ''}<option value="1" ${x.dongY === true ? 'selected' : ''}>Đồng ý hiện mã hộ</option><option value="0" ${x.dongY === false ? 'selected' : ''}>Không đồng ý, ẩn mã hộ</option></select></td><td data-l="Ngày ghi">${x.at ? showT(x.at) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Chưa có hộ nào.</p>'}`;
   const again = () => users(main, t);
   const byId = (id) => r.users.find((u) => u.id === id);
+  $$('[data-ck]').forEach((i) => { i.onchange = async () => { if (!i.value) return; try { const k = await api('/cong-khai', { method: 'POST', body: { maHo: i.dataset.ck, dongY: i.value === '1' } }); toast(k.dongY ? `Hộ ${k.maHo}: đồng ý hiện mã hộ.` : `Hộ ${k.maHo}: đã ẩn mã hộ.`); again(); } catch (e) { toast(e.message, 6000); } }; });
   $('#addU').onclick = () => userForm(null, places, async (u) => { again(); if (u?.link) shareLink(u); });
   $('#addP').onclick = () => placeForm(null, again);
   $$('[data-share]').forEach((b) => { b.onclick = () => shareLink(byId(b.dataset.share)); });
@@ -796,16 +841,18 @@ function userForm(u, places, after) {
     <label class="f" data-for="worker"><span>Khâu</span><select name="role">${stages.map((s) => `<option value="${s.id}" ${u?.role === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
     <div class="grid" data-for="farmer"><label class="f"><span>Mã hộ</span><input name="maHo" value="${esc(u?.maHo || '')}" placeholder="Ví dụ: H012"></label><label class="f"><span>Xã</span><input name="xa" value="${esc(u?.xa || '')}"></label></div>
     <label class="f" data-for="helper"><span>Các hộ được ghi giúp (mỗi dòng: mã hộ, xã; tối đa 20)</span><textarea name="hh" rows="5" placeholder="H012, Tân Thành">${esc((u?.households || []).map((h) => `${h.maHo}${h.xa ? ', ' + h.xa : ''}`).join('\n'))}</textarea></label>
-    <div class="grid" data-for="admin">${isNew ? '<label class="f"><span>Tên đăng nhập</span><input name="login" autocomplete="off"></label>' : ''}<label class="f"><span>${isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ)'}</span><input name="password" type="password" autocomplete="new-password" minlength="8"></label></div>
-    <label class="f" data-not="admin"><span>Điểm của người này (dùng khi điện thoại không lấy được vị trí)</span><select name="placeId"><option value="">Không</option>${places.map((p) => `<option value="${esc(p.id)}" ${u?.placeId === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.code)}</option>`).join('')}</select></label>
-    <label class="chk" data-not="admin"><input type="checkbox" name="needsApproval" ${u ? (u.needsApproval ? 'checked' : '') : 'data-auto'}> Phần người này ghi phải chờ công ty xác nhận</label>
+    <div class="grid" data-for="admin coso">${isNew ? '<label class="f"><span>Tên đăng nhập</span><input name="login" autocomplete="off"></label>' : ''}<label class="f"><span>${isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ)'}</span><input name="password" type="password" autocomplete="new-password" minlength="8"></label></div>
+    <label class="f" data-not="admin coso"><span>Điểm của người này (dùng khi điện thoại không lấy được vị trí)</span><select name="placeId"><option value="">Không</option>${places.map((p) => `<option value="${esc(p.id)}" ${u?.placeId === p.id ? 'selected' : ''}>${esc(p.name)} · ${esc(p.code)}</option>`).join('')}</select></label>
+    <label class="chk" data-not="admin coso"><input type="checkbox" name="needsApproval" ${u ? (u.needsApproval ? 'checked' : '') : 'data-auto'}> Phần người này ghi phải chờ công ty xác nhận</label>
     <label class="f"><span>Ghi chú</span><input name="note" value="${esc(u?.note || '')}" placeholder="Không ghi số căn cước, số điện thoại"></label>
     <div class="acts"><button class="pri" value="ok">${isNew ? 'Tạo và lấy đường dẫn' : 'Lưu'}</button><button type="button" data-close>Thôi</button></div></form>`);
   const f = d.el.querySelector('form');
   const sync = () => {
     const k = f.kind ? f.kind.value : kind;
-    $$('[data-for]', f).forEach((x) => x.classList.toggle('hide', x.dataset.for !== k));
-    $$('[data-not]', f).forEach((x) => x.classList.toggle('hide', x.dataset.not === k));
+    $$('[data-for]', f).forEach((x) => x.classList.toggle('hide', !x.dataset.for.split(' ').includes(k)));
+    const mk = k === 'admin' || k === 'coso';
+    if (isNew) f.querySelector('button[value=ok]').textContent = mk ? 'Tạo tài khoản' : 'Tạo và lấy đường dẫn';
+    $$('[data-not]', f).forEach((x) => x.classList.toggle('hide', x.dataset.not.split(' ').includes(k)));
     const ap = f.needsApproval;
     if (ap.dataset.auto !== undefined) ap.checked = k === 'farmer' || k === 'helper' || (k === 'worker' && !!S.stage[f.role.value]?.needsApproval);
   };
@@ -821,11 +868,11 @@ function userForm(u, places, after) {
     if (k === 'worker') body.role = f.role.value;
     if (k === 'farmer') { body.maHo = f.maHo.value; body.xa = f.xa.value; }
     if (k === 'helper') body.households = households;
-    if (k === 'admin' && f.password.value) body.password = f.password.value;
+    if ((k === 'admin' || k === 'coso') && f.password.value) body.password = f.password.value;
     try {
       if (isNew) {
         body.kind = k;
-        if (k === 'admin') body.login = f.login.value;
+        if (k === 'admin' || k === 'coso') body.login = f.login.value;
         const r = await api('/users', { method: 'POST', body });
         toast('Đã tạo.');
         after(r.user);
@@ -848,6 +895,7 @@ function placeForm(p, after) {
       <label class="f full"><span>Địa chỉ</span><input name="address" value="${esc(p?.address || '')}"></label>
       <label class="f"><span>Vĩ độ</span><input name="lat" value="${esc(p?.lat ?? '')}" inputmode="decimal" placeholder="Ví dụ 9.1769"></label>
       <label class="f"><span>Kinh độ</span><input name="lng" value="${esc(p?.lng ?? '')}" inputmode="decimal" placeholder="Ví dụ 105.1524"></label>
+      <label class="f full"><span>Mã GLN của cơ sở (13 số, chỉ nhập mã đã được cấp)</span><input name="gln" value="${esc(p?.gln || '')}" inputmode="numeric" autocomplete="off"></label>
       ${p ? '' : '<label class="f full"><span>Mã địa điểm (để trống: app tự tạo)</span><input name="code"></label>'}
     </div>
     <div class="card white"><b>Giấy chứng nhận của cơ sở</b><p class="note">Ví dụ: giấy chứng nhận cơ sở đủ điều kiện an toàn thực phẩm, mã số cơ sở nuôi, chứng nhận VietGAP. Hiện trên trang công khai kèm số giấy và ngày hết hạn. Không ghi giấy tờ cá nhân.</p>
@@ -873,7 +921,7 @@ function placeForm(p, after) {
   };
   d.closed.then(async (v) => {
     if (v !== 'ok') return;
-    const body = { name: f.name.value, role: f.role.value, kind: f.kind.value, maHo: f.maHo.value, xa: f.xa.value, address: f.address.value, lat: f.lat.value, lng: f.lng.value, certs: certs.filter((c) => String(c.ten || '').trim()) };
+    const body = { name: f.name.value, role: f.role.value, kind: f.kind.value, maHo: f.maHo.value, xa: f.xa.value, address: f.address.value, lat: f.lat.value, lng: f.lng.value, gln: f.gln.value, certs: certs.filter((c) => String(c.ten || '').trim()) };
     if (!p) body.code = f.code.value;
     try {
       await api(p ? `/places/${enc(p.id)}` : '/places', { method: p ? 'PATCH' : 'POST', body });
@@ -898,11 +946,12 @@ async function exportPage(main, t) {
       <ul>
         <li><b>Thông tư 02/2024/TT-BKHCN</b> ngày 28/3/2024 của Bộ Khoa học và Công nghệ, hiệu lực từ 01/6/2024: thông tin truy xuất tối thiểu gồm tên sản phẩm, hình ảnh, tên và địa chỉ cơ sở, các công đoạn; mỗi công đoạn có mã truy vết sản phẩm, mã truy vết địa điểm, thời gian sự kiện (Điều 6). Đã có sửa đổi bởi Thông tư 07/2024/TT-BKHCN, app chưa kiểm nội dung sửa đổi.</li>
         <li><b>Thông tư 17/2021/TT-BNNPTNT</b> ngày 20/12/2021 của Bộ Nông nghiệp và Phát triển nông thôn, hiệu lực từ 02/02/2022: nguyên tắc truy xuất "một bước trước, một bước sau" (Điều 4).</li>
+        <li><b>Công văn 15269/BNNMT-CĐS</b> ngày 29/12/2026 của Bộ Nông nghiệp và Môi trường: 8 nhóm dữ liệu truy xuất nguồn gốc toàn trình (Phụ lục I). Là công văn hướng dẫn, app đọc qua bản tóm tắt.</li>
         <li><b>Nghị định 37/2026/NĐ-CP</b> ngày 23/01/2026: Điều 22; Điều 23 khoản 5, 6, 8.</li>
         <li><b>TCVN 12850:2019</b> yêu cầu chung đối với hệ thống truy xuất nguồn gốc; <b>TCVN 13274:2020</b> về mã truy xuất, <b>TCVN 13275:2020</b> về vật mang dữ liệu.</li>
       </ul>
       <p class="note">Các điều, khoản trên được đọc qua bản tóm tắt và trang tra cứu văn bản, chưa đối chiếu nguyên văn bản gốc; tình trạng hiệu lực cần kiểm lại trước khi dùng làm căn cứ chính thức. Thời hạn lưu hồ sơ theo quy định của bộ quản lý ngành, app chưa xác định con số cụ thể nên không tự xóa dữ liệu.</p>
-      <p class="note">Chưa có tài liệu kết nối (API) công khai của cổng truy xuất quốc gia cho doanh nghiệp. App không tự đăng ký tài khoản hay nộp dữ liệu lên cổng nhà nước; doanh nghiệp tự nạp tệp đã tải.</p></div>`;
+      <p class="note">App chưa kết nối với cổng truy xuất nào của nhà nước và chưa đối chiếu với tài liệu kỹ thuật kết nối của Bộ Nông nghiệp và Môi trường. App không tự đăng ký tài khoản hay nộp dữ liệu lên cổng nhà nước; doanh nghiệp tự nạp tệp đã tải.</p></div>`;
   $('#xf').onsubmit = (e) => { e.preventDefault(); location.href = `/api/export-excel?from=${e.target.from.value}&to=${e.target.to.value}`; };
   $('#pick').onclick = async () => {
     const l = await pickLot('Chọn lô, thùng cần xuất');
@@ -913,6 +962,7 @@ async function exportPage(main, t) {
       <ul class="warns">${b.kiemTra.map((x) => `<li class="${x.dat ? 'ok' : ''}"><b>${x.dat ? 'Đạt' : 'Thiếu'}: ${esc(x.muc)}</b>${!x.dat && x.goiY ? esc(x.goiY) : ''}</li>`).join('')}</ul>
       ${b.canKiemTra.length ? `<h3>Cần kiểm tra thêm</h3><ul class="warns">${b.canKiemTra.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       <div class="acts" style="margin-top:10px"><a class="btn pri" href="/api/export/${enc(l.id)}.json?dl=1">Tải JSON</a><a class="btn" href="/api/export/${enc(l.id)}.csv">Tải CSV</a><a class="btn ghost" href="/app/lo/${enc(l.id)}" data-go>Xem lô</a></div>
+      ${nutGoi8(l.id)}<p class="note">Gói 8 nhóm là bản nháp xếp theo 8 nhóm dữ liệu truy xuất toàn trình, đã bỏ giá, tọa độ và các ô riêng. Chưa theo chuẩn kỹ thuật của cổng quốc gia.</p>
       <details><summary>Xem trước nội dung JSON</summary><pre>${esc(JSON.stringify(b, null, 2).slice(0, 20000))}</pre></details>`;
   };
 }
@@ -934,6 +984,9 @@ async function settings(main, t) {
       <div class="grid"><label class="f"><span>Tên sản phẩm</span><input name="product" value="${esc(st.product)}"></label><label class="f"><span>Tên khoa học</span><input name="sci" value="${esc(st.sci)}"></label>
       <label class="f"><span>Tên tiếng Anh (in trên tem xuất khẩu)</span><input name="productEn" value="${esc(st.productEn || '')}"></label>
       <label class="f"><span>Mã HS</span><input name="hs" value="${esc(st.hs)}" inputmode="numeric"></label><label class="f"><span>Xuất xứ</span><input name="origin" value="${esc(st.origin)}"></label></div>
+      <h3>Mã GS1 (nếu doanh nghiệp đã được cấp)</h3>
+      <div class="grid"><label class="f"><span>Mã sản phẩm GTIN (8, 12, 13 hoặc 14 số)</span><input name="gtin" value="${esc(st.gtin || '')}" inputmode="numeric" autocomplete="off"></label><label class="f"><span>Mã cơ sở GLN (13 số)</span><input name="gln" value="${esc(st.gln || '')}" inputmode="numeric" autocomplete="off"></label></div>
+      <p class="note">Chỉ nhập mã đã được cấp. App kiểm số cuối, sai thì không nhận; app không tự tạo mã. Chưa có thì để trống.</p>
       <p class="note">Kiểm tra tên khoa học đúng loài cua đang nuôi với cơ sở giống hoặc kết quả định loài (cua bùn có nhiều loài thuộc giống Scylla) trước khi in tem.</p>
       <div class="acts"><span id="pp">${photo ? `<img src="/anh/${enc(photo)}" alt="Ảnh sản phẩm" style="width:96px;height:96px;object-fit:cover;border-radius:10px">` : '<span class="tag w">Chưa có ảnh sản phẩm</span>'}</span><label class="btn pick">Chọn ảnh sản phẩm<input type="file" accept="image/*" id="pf"></label></div>
       <label class="chk"><input type="checkbox" name="pubDiary" ${st.pubDiary ? 'checked' : ''}> Hiện nhật ký ao (thả giống, dùng thuốc) trên trang công khai</label>
@@ -982,7 +1035,7 @@ async function settings(main, t) {
     e.preventDefault();
     const f = e.target;
     const on = $$('input[name=stage]:checked', f).map((i) => i.value);
-    const body = { company: f.company.value, hotline: f.hotline.value, address: f.address.value, product: f.product.value, sci: f.sci.value, hs: f.hs.value, origin: f.origin.value, website: f.website.value, packerCode: f.packerCode.value, productEn: f.productEn.value, productPhoto: photo, pubDiary: f.pubDiary.checked, kgTolerancePct: f.kgTolerancePct.value, placeRadiusM: f.placeRadiusM.value, lossAskPct: f.lossAskPct.value, staleDays: f.staleDays.value, codePrefix: f.codePrefix.value.trim(), codePattern: f.codePattern.value.trim(), stagesOff: S.me.stages.map((s) => s.id).filter((id) => !on.includes(id)) };
+    const body = { company: f.company.value, hotline: f.hotline.value, address: f.address.value, product: f.product.value, sci: f.sci.value, hs: f.hs.value, origin: f.origin.value, gtin: f.gtin.value, gln: f.gln.value, website: f.website.value, packerCode: f.packerCode.value, productEn: f.productEn.value, productPhoto: photo, pubDiary: f.pubDiary.checked, kgTolerancePct: f.kgTolerancePct.value, placeRadiusM: f.placeRadiusM.value, lossAskPct: f.lossAskPct.value, staleDays: f.staleDays.value, codePrefix: f.codePrefix.value.trim(), codePattern: f.codePattern.value.trim(), stagesOff: S.me.stages.map((s) => s.id).filter((id) => !on.includes(id)) };
     try {
       await api('/settings', { method: 'PUT', body });
       S.me = await api('/me');
@@ -997,11 +1050,7 @@ async function settings(main, t) {
     if (a.value !== b.value) { toast('Hai lần gõ không giống nhau.'); return; }
     try { await api(`/users/${enc(S.me.user.id)}`, { method: 'PATCH', body: { password: a.value } }); toast('Đã đổi mật khẩu.'); e.target.reset(); } catch (err) { toast(err.message); }
   };
-  $('#out').onclick = async () => {
-    await api('/logout', { method: 'POST' }).catch(() => {});
-    localStorage.removeItem('txc-me');
-    location.href = '/app';
-  };
+  $('#out').onclick = dangXuat;
 }
 
 // ---------- tiền hàng: công nợ, bảng giá, loại tiền và tỉ giá ----------

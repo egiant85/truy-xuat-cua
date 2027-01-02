@@ -175,7 +175,7 @@ export function canDo(flag) {
   if (u.kind === 'admin') return true;
   return u.kind === 'worker' && !!S.stage[u.role]?.[flag];
 }
-export const KIND = { ho: 'Lô hộ nuôi', gom: 'Lô thu gom', lo: 'Lô hàng', thung: 'Thùng', xuat: 'Lô xuất' };
+export const KIND = { giong: 'Lô cua giống', ho: 'Lô hộ nuôi', gom: 'Lô thu gom', lo: 'Lô hàng', thung: 'Thùng', xuat: 'Lô xuất' };
 export const STATUS = { 'dang-theo-doi': 'Đang theo dõi', 'da-gop': 'Đã gộp vào lô khác', 'da-tach': 'Đã tách', huy: 'Đã hủy' };
 
 export function distM(a, b) {
@@ -224,6 +224,10 @@ function fieldsOnly(fields, values) {
     }
     const opts = f.sug || f.mem ? [...new Set([...(f.mem ? memList(f.k) : []), ...(f.sug || [])])] : [];
     const dl = opts.length ? `<datalist id="dl-${f.k}">${opts.map((o) => `<option value="${esc(o)}">`).join('')}</datalist>` : '';
+    // Ô có mã in sẵn trên tem: thêm nút quét cạnh ô, kết quả tra mã hiện ngay dưới ô.
+    if (f.scan) {
+      return `<div class="f full" data-k="${f.k}"><label for="q-${f.k}">${lab}</label><div class="acts"><input id="q-${f.k}" name="${f.k}" autocomplete="off" autocapitalize="characters" value="${esc(v)}" style="flex:1;min-width:150px"><button type="button" class="dark" data-quet="${f.k}">${ICON.scan.replace('<svg', '<svg width="22" height="22"')} Quét mã</button></div><small class="note" data-quetkq="${f.k}" aria-live="polite"></small></div>`;
+    }
     const attrs = f.type === 'n' ? 'inputmode="decimal" autocomplete="off"' : f.type === 'd' ? 'type="date"' : `autocomplete="off"${opts.length ? ` list="dl-${f.k}"` : ''}`;
     return `<label class="f" data-k="${f.k}">${lab}<input name="${f.k}" ${attrs} value="${esc(v)}" ${f.req ? 'aria-required="true"' : ''}>${dl}</label>`;
   }).join('');
@@ -646,4 +650,32 @@ export async function payDialog(x) {
     toast('Đã ghi lần trả tiền.');
     return true;
   } catch (e) { toast(e.message, 6000); return false; }
+}
+
+// ---------- ghép lô: số kg lấy từ từng lô nguồn ----------
+// Mặc định lấy hết số còn lại; sửa số nhỏ hơn thì phần dư vẫn ở lô cũ.
+const layCon = (l) => l.kgCon ?? l.curKg ?? l.kg ?? null;
+export function layHtml(lots, bo = false) {
+  return `<div class="lots" style="margin-top:8px">${lots.map((l) => `<div class="lot" style="cursor:default"><span class="c">${esc(l.code)}</span><span class="k">${bo ? `<button type="button" class="sm ghost" data-rm="${esc(l.id)}">Bỏ</button>` : ''}</span>
+    <span class="s">${esc(KIND[l.kind] || 'Lô')}${l.maHo ? ' · hộ ' + esc(l.maHo) : ''}${layCon(l) != null ? ` · còn ${fmt(layCon(l))} kg` : ''}</span>
+    ${layCon(l) != null ? `<label class="f" data-k="lay-${esc(l.id)}" style="grid-column:1/-1"><span>Lấy bao nhiêu kg</span><input name="lay-${esc(l.id)}" data-lay="${esc(l.id)}" inputmode="decimal" autocomplete="off" value="${esc(l.layKg ?? fmt(layCon(l)))}"></label>` : ''}</div>`).join('')}</div>`;
+}
+export function layWire(root, lots, tong) {
+  const tinh = () => tong(lots.length, lots.reduce((a, l) => a + (vnNum(root.querySelector(`[data-lay="${l.id}"]`)?.value) || 0), 0));
+  root.querySelectorAll('[data-lay]').forEach((i) => i.addEventListener('input', () => { const l = lots.find((x) => x.id === i.dataset.lay); if (l) l.layKg = i.value; tinh(); }));
+  tinh();
+}
+// Trả về { <mã lô nguồn>: kg } cho các lô chỉ lấy một phần; null nếu có ô sai (đã báo tại ô).
+export function layRead(root, lots) {
+  const lay = {}, sai = [];
+  for (const l of lots) {
+    const con = layCon(l), i = root.querySelector(`[data-lay="${l.id}"]`);
+    if (!i) continue;
+    const v = /^-?[\d.,\s]+$/.test(i.value.trim()) ? vnNum(i.value) : null;
+    const f = { k: `lay-${l.id}`, label: l.code };
+    if (!(v > 0)) sai.push({ ...f, why: 'Số kg lấy phải lớn hơn 0' });
+    else if (v > con + 0.005) sai.push({ ...f, why: `Lô này chỉ còn ${fmt(con)} kg` });
+    else if (Math.abs(v - con) > 0.005) lay[l.id] = i.value.trim();
+  }
+  return markFields(root, [], sai) ? null : lay;
 }

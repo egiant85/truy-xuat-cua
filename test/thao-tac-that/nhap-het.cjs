@@ -52,7 +52,7 @@ async function phone(b, who, link) {
 }
 async function openCode(p, code) {
   await p.goto(B + '/app');
-  await p.waitForSelector('#typed', { state: 'attached' });
+  await p.waitForSelector('#typed, .home a.tile', { state: 'attached' }); // trại giống không có ô gõ mã thùng
   await p.click('summary:has-text("Không quét được")');
   await p.fill('#typed input[name=c]', code);
   await p.click('#typed button');
@@ -98,7 +98,7 @@ const TEXT = {
   nuocNhap: 'Trung Quốc', cuaKhau: 'Móng Cái', donVi: 'Đơn vị nhận Thử', cuaKhauXuat: 'Móng Cái', cuaKhauNhap: 'Cửa khẩu nhập Thử',
   ghiChuNhan: 'Hàng đủ, cua khỏe', diemBan: 'Cửa hàng Thử số 1',
 };
-const NUM = { thung: '3', soKien: '3', soHo: '2', conChet: '2', nhietDo: '18,5', luong: '2,5', soLuong: '1.200' };
+const NUM = { soCon: '5.000', doMan: '15', doPH: '7,8', thung: '3', soKien: '3', soHo: '2', conChet: '2', nhietDo: '18,5', luong: '2,5', soLuong: '1.200' };
 let stt = 0;
 // Soạn giá trị cho mọi ô của một việc. cur: số kg đang có của lô (để số kg gõ vào khớp trước sau, không bị hỏi lý do).
 function build(ev, { cur = null, kgNew = null, skip = [] } = {}) {
@@ -111,7 +111,7 @@ function build(ev, { cur = null, kgNew = null, skip = [] } = {}) {
     if (f.money || skip.includes(f.k)) continue;
     let v;
     if (f.type === 's') v = f.opts[(++stt) % f.opts.length];
-    else if (f.type === 'd') v = ymd(f.k === 'hanDung' ? 30 : f.k === 'ngayNgung' ? -10 : f.k === 'ngayDung' ? -20 : f.k === 'ngayTha' ? -120 : 0);
+    else if (f.type === 'd') v = ymd(f.han ? 200 : f.k === 'ngayXuat' ? -130 : f.k === 'hanDung' ? 30 : f.k === 'ngayNgung' ? -10 : f.k === 'ngayDung' ? -20 : f.k === 'ngayTha' ? -120 : 0);
     else if (f.type === 'n') v = f.k === 'kg' ? vnStr(kg) : f.k === 'kgVao' ? vnStr(base) : f.k === 'kgLoi' ? '0,5' : f.k === 'kgBi' ? vnStr(kg + 1.5) : f.k === 'kgKeKhai' ? vnStr(kg + loi) : NUM[f.k] || '7';
     else {
       v = TEXT[f.k] || `${f.label.replace(/\s*\(.*$/, '')} thử`;
@@ -215,7 +215,7 @@ async function fillMoney(p, ev, role, kg) {
   // Việc tạo lô mới: mở trang tạo lô của khâu, điền hết, lưu, lấy mã lô, đối chiếu.
   const tao = async (role, kgNew, shot) => {
     const p = U[role].p, ev = ST(role).evs.find((e) => e.creates);
-    await p.goto(B + '/app/tao'); await p.waitForSelector('#fields [name=kg]');
+    await p.goto(B + '/app/tao'); await p.waitForSelector(ev.giong ? '#fields [name=soCon]' : '#fields [name=kg]');
     const { fields, kg } = build(ev, { kgNew });
     for (const { f, v } of fields) await fillOne(p, f.k, v);
     const money = await fillMoney(p, ev, role, kg);
@@ -228,7 +228,7 @@ async function fillMoney(p, ev, role, kg) {
     const lot = await lotOf(code);
     must(lot, 'không tra được lô vừa tạo ' + code);
     const n = verify(await lastEv(lot.id, role, ev.name), fields, money, note);
-    return { code, lot, note: `${code} · ${vnStr(kg)} kg · ${n} ô khớp${money ? `, tiền ${money.loaiTien} ${money.traNgay}` : ''}${r.asked ? ' · app có hỏi lý do' : ''}` };
+    return { code, lot, note: `${code} · ${ev.giong ? NUM.soCon + ' con' : vnStr(kg) + ' kg'} · ${n} ô khớp${money ? `, tiền ${money.loaiTien} ${money.traNgay}` : ''}${r.asked ? ' · app có hỏi lý do' : ''}` };
   };
 
   // ================================================================== 1
@@ -249,7 +249,10 @@ async function fillMoney(p, ev, role, kg) {
   });
 
   // ================================================================== 2
-  sec('2. Hộ nuôi: nhật ký ao và báo thu hoạch');
+  sec('2. Trại giống xuất giống; hộ nuôi ghi nhật ký ao và báo thu hoạch');
+  await step('Trại giống · Xuất giống: điền đủ mọi ô, lấy mã lô giống cho hộ', async () => {
+    const r = await tao('giong', 0); TEXT.maLoGiong = r.code; return r.note;
+  });
   for (const ev of (ST('ho')?.evs || []).filter((e) => e.diary)) {
     await step(`Nhật ký ao · ${ev.name}: điền đủ ${ev.f.length} ô`, async () => {
       const p = U.ho.p;
@@ -282,7 +285,7 @@ async function fillMoney(p, ev, role, kg) {
     eq(e.data.maHo, 'H31', 'mã hộ app tự điền');
     return `${hoLot.code} · ${verify(e, fields, null, note) + 1} ô khớp (mã hộ app tự điền)`;
   });
-  await step('Ba lần ghi nhật ký ao nằm đúng trong hồ sơ lô của hộ, khớp từng ô', async () => {
+  await step('Mọi lần ghi nhật ký ao nằm đúng trong hồ sơ lô của hộ, khớp từng ô', async () => {
     const d = await apiGet('/lots/' + hoLot.id);
     let n = 0;
     for (const ev of ST('ho').evs.filter((e) => e.diary)) {
@@ -312,7 +315,7 @@ async function fillMoney(p, ev, role, kg) {
 
   // ================================================================== 4
   sec('4. Các khâu sau ghi vào cùng một lô của vựa');
-  for (const s of stages.filter((x) => !['ho', 'lai', 'gom', 'vua'].includes(x.id))) {
+  for (const s of stages.filter((x) => !['giong', 'ho', 'lai', 'gom', 'vua'].includes(x.id))) {
     for (const ev of s.evs.filter((e) => !e.diary)) {
       await step(`${s.name} · ${ev.name}: điền đủ ${ev.f.filter((f) => !f.money).length} ô${ev.money ? ' và phần tiền hàng' : ''}`, async () => {
         must(V, 'chưa có lô của vựa');

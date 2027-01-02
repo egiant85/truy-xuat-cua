@@ -1,16 +1,18 @@
 # Truy xuất cua
 
-App web truy xuất nguồn gốc cua bùn sống, từ ao nuôi tới khách mua. Mỗi khâu ghi phần của mình bằng điện thoại, mỗi lần ghi gắn giờ, vị trí và người ghi. Người mua quét tem QR trên thùng là thấy hành trình, không cần tài khoản.
+App web truy xuất nguồn gốc cua bùn sống, từ trại giống, ao nuôi tới khách mua. Mỗi khâu ghi phần của mình bằng điện thoại, mỗi lần ghi gắn giờ, vị trí và người ghi. Người mua quét tem QR trên thùng là thấy hành trình, không cần tài khoản.
 
 ## Ai dùng, dùng thế nào
 
 | Người dùng | Vào app bằng | Làm gì |
 |---|---|---|
-| Hộ nuôi | Đường dẫn riêng gửi qua Zalo, không mật khẩu | Báo thu hoạch (kg, cỡ, loại), nhật ký ao (thả giống, dùng thuốc). Chờ công ty xác nhận. |
+| Trại giống | Đường dẫn riêng | Ghi lứa giống xuất bán, số con, giấy tờ; in tem lô giống để hộ quét khi thả |
+| Hộ nuôi | Đường dẫn riêng gửi qua Zalo, không mật khẩu | Báo thu hoạch (kg, cỡ, loại), nhật ký ao (thả giống, cho ăn, dùng thuốc, nhật ký nuôi), chọn hiện hay ẩn mã hộ. Chờ công ty xác nhận. |
 | Người ghi giúp (tổ trưởng, lái gom) | Đường dẫn riêng, ghi cho tối đa 20 hộ | Như hộ nuôi, chọn hộ trước khi ghi |
 | Thương lái, điểm gom, vựa, chế biến, đóng gói, tài xế, sân bay, kho xưởng công ty, cửa khẩu, nhập khẩu, bán hàng | Đường dẫn riêng theo khâu | Bấm Quét mã QR → app chọn sẵn việc kế tiếp → điền vài ô → Lưu. Khâu có mua bán thì ghi luôn giá và trả tiền |
 | Công ty | Tên đăng nhập và mật khẩu | Phiếu ngày, tiền hàng và công nợ, tem, duyệt dữ liệu, người dùng, điểm, xuất dữ liệu, cài đặt |
-| Khách mua | Quét tem bằng máy ảnh điện thoại | Xem trang công khai: mã hộ, xã, số kg, các khâu, chứng từ |
+| Cơ sở đứng tên mã | Tên đăng nhập và mật khẩu | Chỉ xem: mọi lô, kiểm soát sản lượng, bảng 8 nhóm dữ liệu. Không thấy tiền, người dùng, cài đặt |
+| Khách mua | Quét tem bằng máy ảnh điện thoại | Xem trang công khai tiếng Việt, Anh hoặc Trung: mã hộ (hộ không đồng ý thì ẩn), xã, số kg, các khâu, chứng từ |
 
 Các điểm chính:
 - Quét QR bằng máy ảnh trực tiếp. Máy không mở được máy ảnh thì chụp ảnh mã hoặc gõ mã.
@@ -26,7 +28,10 @@ Các điểm chính:
 - Tem nhiệt 100×100, 100×70, 70×50 mm; mẫu tem truy xuất và tem xuất khẩu Việt–Anh; tem in sẵn theo đợt, quét để gán; mã cố định theo loại cua.
 - In tem từ điện thoại và máy tính: bấm In tem, hoặc Lưu ảnh tem để in bằng app của máy in tem cầm tay.
 - Màn hình ghi chỉ có vài ô chính; ô phụ nằm trong mục "Ghi thêm (không bắt buộc)".
-- Gộp lô, tách lô, chia thùng; luôn truy ngược được về từng hộ.
+- Gộp lô (lấy hết hoặc lấy một phần kg của từng lô nguồn), tách lô, chia thùng; luôn truy ngược được về từng hộ.
+- Bảng đủ hay thiếu 8 nhóm dữ liệu truy xuất toàn trình theo từng lô, gói xuất 8 nhóm (bản nháp). Xem `docs/09-tam-nhom-du-lieu.md`.
+- Báo công ty giấy hết hạn hoặc còn dưới 30 ngày, và hộ thu hoạch trước ngày ngưng thuốc.
+- Mã GS1 (GTIN, GLN): chỉ nhận mã đã được cấp, kiểm số cuối, không tự tạo mã.
 - Đối chiếu: lệch kg giữa hai khâu, thiếu vị trí, thiếu mã địa điểm, lô gốc không rõ nguồn, chờ xác nhận.
 - Nhắc ngay khi nhập: ô bắt buộc bỏ trống, gõ chữ vào ô số, số âm thì ô tô đỏ và có dòng nhắc dưới ô, chưa gửi gì cho tới khi sửa. Dưới ô khối lượng có dòng "Lần cân trước: … kg".
 - Giữ sản lượng: khối lượng tăng quá sai số cân hoặc hụt quá mức công ty đặt thì app dừng lại hỏi lý do. Hàng chết, yếu ghi vào ô "Kg loại ra" kèm cách xử lý. Hao khi sơ chế, chế biến ghi riêng. Gộp, tách, đóng thùng phải khớp tổng. Công ty sửa khối lượng phải ghi lý do, số cũ vẫn còn trong sổ.
@@ -35,7 +40,7 @@ Các điểm chính:
 - Mã lô theo mẫu công ty tự đặt (tiền tố, ngày, số thứ tự hoặc số ngẫu nhiên), ví dụ LO-{YY}{MM}{DD}-{STT3}.
 - Xuất JSON (dạng sự kiện kiểu GS1 EPCIS), CSV, Excel; kiểm 10 mục thông tin tối thiểu.
 
-Không hiện trên trang công khai: họ tên, số điện thoại, giá, tiền, tỉ giá. Tệp xuất JSON, CSV, Excel cũng không có giá, tiền, tỉ giá (bảng Excel các lần ghi có cột Người ghi, chỉ công ty tải được). Ao nuôi chỉ hiện là "Ao hộ <mã hộ>" (tên ao công ty đặt có thể chứa tên chủ hộ); tên nơi gõ tay chỉ công ty xem được. App không có ô nhập số căn cước và chặn số 9 hoặc 12 chữ số trong tên, ghi chú người dùng.
+Không hiện trên trang công khai: họ tên, số điện thoại, giá, tiền, tỉ giá. Tệp xuất JSON, CSV, Excel cũng không có giá, tiền, tỉ giá (bảng Excel các lần ghi có cột Người ghi, chỉ công ty tải được). Ao nuôi chỉ hiện là "Ao hộ <mã hộ>" (tên ao công ty đặt có thể chứa tên chủ hộ); tên nơi gõ tay chỉ công ty xem được. App không có ô nhập số căn cước, từ chối mọi lần ghi có dãy số giống số căn cước, và chặn số 9 hoặc 12 chữ số trong tên, ghi chú người dùng.
 
 ## Chạy thử trên máy tính
 
@@ -67,13 +72,13 @@ DATA_DIR=data-thu npm run demo
 DATA_DIR=data-thu npm start
 ```
 
-Kiểm thử tự động (513 bài, trong đó 439 tình huống thực tế ở từng khâu; bảng tình huống ở `docs/08-bang-tinh-huong.md`):
+Kiểm thử tự động (583 bài, trong đó 481 tình huống thực tế ở từng khâu; bảng tình huống ở `docs/08-bang-tinh-huong.md`):
 
 ```bash
 npm test
 ```
 
-Ba kịch bản thao tác như người dùng thật trên trình duyệt nằm trong `test/thao-tac-that/`: từ hộ nuôi đến nhà nhập khẩu (112 bước), kiểm soát sản lượng và biểu mẫu in (40 bước), nhập hết mọi ô ở mọi khâu (37 bước). Cách chạy và kết quả: xem `docs/07-bao-cao-thu-nghiem.md`.
+Các kịch bản thao tác như người dùng thật trên trình duyệt nằm trong `test/thao-tac-that/`: từ hộ nuôi đến nhà nhập khẩu (112 bước), kiểm soát sản lượng và biểu mẫu in (40 bước), nhập hết mọi ô ở mọi khâu (42 bước), 9 mục bổ sung theo 8 nhóm dữ liệu (32 bước). Cách chạy và kết quả: xem `docs/07-bao-cao-thu-nghiem.md`.
 
 Lưu ý: trên `http://localhost` máy ảnh và định vị chạy được trên chính máy tính đó. Mở từ điện thoại qua địa chỉ mạng nội bộ (http://192.168...) thì trình duyệt chặn máy ảnh và định vị vì không phải https; khi đó vẫn dùng được nút Chụp ảnh mã và Gõ mã.
 
@@ -113,7 +118,7 @@ Dựng lại gói trang (kết quả nằm trong `ban-thu-claude/trang/`, không
 npm run thu:dung
 ```
 
-Chạy 513 kiểm thử của app trên bộ máy chủ đã đóng gói để chạy trong trang:
+Chạy 583 kiểm thử của app trên bộ máy chủ đã đóng gói để chạy trong trang:
 
 ```bash
 npm run thu:kiem
@@ -252,12 +257,16 @@ src/api.js             các đường /api, trang /q, /xem, /in/tem, /in/giao-nh
 src/auth.js            đăng nhập, đường dẫn riêng, phiên, chống giả mạo lệnh
 src/xlsx.js            Excel phiếu ngày và bảng sự kiện
 src/render.js          trang công khai và trang in tem dựng sẵn (tem truy xuất, tem xuất khẩu Việt–Anh, mã theo loại cua)
+src/nhom8.js           bảng đủ hay thiếu 8 nhóm dữ liệu và gói xuất bản nháp
+src/canh-bao.js        giấy sắp hết hạn, thu hoạch trước ngày ngưng thuốc
+src/cong-khai.js       hộ đồng ý hay không đồng ý hiện mã hộ
+src/ngon-ngu.js        ba thứ tiếng của trang người mua; chữ dịch ở dich-en.js, dich-zh.js
 src/ocr.js             đọc chữ trên ảnh bằng Claude
 public/                giao diện điện thoại và trang quản lý (app.js, admin.js, ui.js, scan.js, queue.js, sw.js, in-tem.js, in-bieu-mau.js)
 src/du-lieu-thu.js     bộ dữ liệu giả (có giá và tiền hàng mẫu), dùng chung cho lệnh demo và bản chạy thử
 scripts/du-lieu-thu.js tạo dữ liệu giả để xem: gọi bộ dữ liệu ở trên
-test/                  kiểm thử tự động (app.test.js, tien.test.js, tinh-huong.test.js: 439 tình huống ở từng khâu)
-test/thao-tac-that/    kịch bản thao tác như người dùng thật, chạy bằng trình duyệt (kich-ban.cjs, kiem-soat.cjs, nhap-het.cjs, camera.cjs, moi-may.cjs)
+test/                  kiểm thử tự động (app.test.js, tien.test.js, tinh-huong.test.js: 481 tình huống ở từng khâu, cong-van-15269.test.js: 9 mục bổ sung)
+test/thao-tac-that/    kịch bản thao tác như người dùng thật, chạy bằng trình duyệt (kich-ban.cjs, kiem-soat.cjs, nhap-het.cjs, camera.cjs, moi-may.cjs, cong-van-15269.cjs)
 docs/                  đặc tả, mô hình dữ liệu, căn cứ pháp lý, hướng dẫn từng khâu, đối chiếu chức năng, báo cáo thử nghiệm, bảng tình huống
 nguyen-mau/index.html  bản chạy thử cũ (chỉ để đối chiếu giao diện)
 ban-thu-claude/        bản chạy thử trong Claude: lớp thay máy chủ (may-chu/), lớp thay trình duyệt (giao-dien/), tệp dựng (dung.mjs), kiểm thử (kiem/)
@@ -268,13 +277,14 @@ dam-may/               app thật gói để chạy trên Cloudflare: máy chủ
 ## Giới hạn hiện tại
 
 - App thật chưa được đưa lên máy chủ nào (bản đám mây đã sẵn sàng, chờ tài khoản). Hiện chỉ có bản chạy thử trong Claude, với các điểm khác ghi ở mục "Bản chạy thử trong Claude".
-- Chưa kết nối cổng truy xuất quốc gia: chưa có tài liệu kết nối công khai cho doanh nghiệp. App xuất tệp để doanh nghiệp tự nạp. App không tự đăng ký tài khoản hay nộp gì lên cổng nhà nước.
+- Chưa kết nối cổng truy xuất nào của nhà nước và chưa đối chiếu với tài liệu kỹ thuật kết nối của Bộ Nông nghiệp và Môi trường; gói 8 nhóm là bản nháp. App xuất tệp để doanh nghiệp tự nạp. App không tự đăng ký tài khoản hay nộp gì lên cổng nhà nước.
 - Đường dẫn riêng là chìa khóa: ai cầm đường dẫn là ghi được dưới tên người đó. Lộ thì bấm Đổi đường dẫn ở mục Người dùng.
 - Một số máy không cho dùng máy ảnh trong trình duyệt bên trong Zalo; khi đó mở đường dẫn bằng Chrome hoặc Safari.
 - Chưa có video hướng dẫn; hướng dẫn chữ ở `docs/05-huong-dan-tung-khau.md`.
 - Tiền hàng chỉ là sổ theo dõi công nợ: app không chuyển tiền, không xuất hóa đơn, không thay sổ kế toán. Tỉ giá nhập tay, app không tự lấy từ ngân hàng.
 - Bên khác trả thay: app chỉ liệt kê ai đã trả thay ai, không tự cấn trừ sang khoản nợ khác. App cũng chưa theo dõi tiền bên nhờ mua ứng trước cho người mua hộ. Hàng mua hộ khi về tới bên nhờ mua phải để trống ô giá (app có nhắc và không tự điền giá, nhưng không chặn), nếu nhập giá lần nữa thì tiền hàng bị tính hai lần.
-- Chưa có tem tiếng Trung (quy tắc dự án không dùng chữ Hán) và chưa có tem bản màu; hiện có tem đen trắng tiếng Việt và tem xuất khẩu Việt–Anh.
+- Bản dịch tiếng Anh, tiếng Trung của trang người mua chưa có người duyệt.
+- Chưa có tem tiếng Trung (quy tắc dự án không dùng chữ Hán, trừ trang người mua tiếng Trung) và chưa có tem bản màu; hiện có tem đen trắng tiếng Việt và tem xuất khẩu Việt–Anh.
 - Biểu mẫu in là mẫu chung của app. Chưa có mẫu tờ khai xuất xứ, biên bản giao hàng theo đúng mẫu công ty đang dùng; cần mẫu thật để chỉnh. Hồ sơ, quy trình nội bộ của công ty chủ chuỗi chưa đưa vào app.
 - Mức hỏi lý do khi khối lượng lệch (tăng quá 0,5%, hụt quá 3%) và số ngày hàng đứng yên (2 ngày) là số đặt sẵn, không phải mức theo quy định; chỉnh ở mục Cài đặt theo số liệu thật.
 - Chưa thử trên điện thoại thật, máy in tem thật và trình duyệt trong Zalo; xem mục "Phần chưa thử được" trong `docs/07-bao-cao-thu-nghiem.md`.

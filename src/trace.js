@@ -136,14 +136,18 @@ function pickFrom(ids, lots, f) {
   return '';
 }
 
-// Nhật ký ao (thả giống, dùng thuốc) của các hộ trong lô, trong 12 tháng trước thu hoạch.
+// Nhật ký ao (thả giống, cho ăn, dùng thuốc) của các hộ trong lô, trong 12 tháng trước thu hoạch.
+// Tính theo ngày: ghi trong ngày thu hoạch thì vẫn của lô này. Hộ ghi bù sau đó mà ngày thả, ngày dùng
+// không muộn hơn ngày thu hoạch thì cũng của lô này; không có ngày riêng thì là của vụ sau.
+const ngayViec = (e) => [e.data?.ngayTha, e.data?.ngayDung].find((d) => /^\d{4}-\d\d-\d\d$/.test(String(d || ''))) || String(e.at).slice(0, 10);
 export function diaryFor(hoLots) {
   const out = [];
   for (const l of hoLots) {
     if (!l.maHo) continue;
-    const to = l.createdAt || nowIso();
+    const to = one("SELECT at FROM events WHERE lot_id=? AND void=0 AND type IN ('Thu hoạch','Mua tại ao') ORDER BY rowid LIMIT 1", l.id)?.at || l.createdAt || nowIso(); // ngày thu hoạch hộ khai, không phải lúc bấm lưu
     const from = nowIso(new Date(Date.parse(to) - 365 * 864e5));
-    const evs = all('SELECT * FROM events WHERE lot_id IS NULL AND ma_ho=? AND void=0 AND at>=? AND at<=? ORDER BY at', l.maHo, from, to).map(eventRow);
+    const ngay = to.slice(0, 10);
+    const evs = all(`SELECT * FROM events WHERE lot_id IS NULL AND ma_ho=? AND void=0 AND at>=? AND (at<=? OR instr(data,'"ngayTha"')>0 OR instr(data,'"ngayDung"')>0) ORDER BY at`, l.maHo, from, `${ngay}T99`).map(eventRow).filter((e) => ngayViec(e) <= ngay);
     for (const e of evs) if (!out.find((x) => x.id === e.id)) out.push(e);
   }
   return out;

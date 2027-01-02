@@ -109,6 +109,7 @@ export function maGs1(v, loai) {
   return code;
 }
 
-// Số căn cước công dân: 12 chữ số, bắt đầu bằng 0 (mã tỉnh 001 đến 096). App không lưu số này ở bất kỳ ô nào.
-export const coSoCanCuoc = (v) => /(^|\D)0(?:\d{11}|\d\d([ .-])\d{3}\2\d{3}\2\d{3}|\d{3}([ .-])\d{4}\3\d{4})(?!\d)/.test(String(v ?? ''));
+// Số căn cước công dân: 12 chữ số, ba số đầu là mã tỉnh (001 đến 096). App không lưu số này ở bất kỳ ô nào.
+// Dãy bắt đầu bằng 000 không phải căn cước nên không chặn.
+export const coSoCanCuoc = (v) => /(^|\D)0(?!00)(?:\d{11}|\d\d([ .-])\d{3}\2\d{3}\2\d{3}|\d{3}([ .-])\d{4}\3\d{4})(?!\d)/.test(String(v ?? ''));
 export const LOI_CAN_CUOC = 'Không ghi số căn cước vào app. Chỉ dùng mã hộ, mã trại, mã cơ sở.';

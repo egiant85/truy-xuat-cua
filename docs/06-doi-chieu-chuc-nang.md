@@ -90,7 +90,7 @@ Giới hạn của phần này:
 | Video hướng dẫn | Chưa có. Hướng dẫn chữ ở `docs/05-huong-dan-tung-khau.md` |
 | Tự lấy tỉ giá từ ngân hàng | Chưa làm. Tỉ giá nhập tay để đúng tỉ giá hai bên thỏa thuận |
 | Chuyển tiền, thanh toán qua ngân hàng, hóa đơn điện tử | Không làm. App chỉ ghi sổ tiền hàng để theo dõi công nợ, không thay sổ kế toán |
-| Kết nối cổng truy xuất quốc gia | Chưa có tài liệu kết nối công khai cho doanh nghiệp. App xuất JSON, CSV, Excel để doanh nghiệp tự nạp |
+| Kết nối cổng truy xuất của nhà nước | Chưa làm, chưa đối chiếu với tài liệu kỹ thuật kết nối của Bộ Nông nghiệp và Môi trường. App xuất JSON, CSV, Excel để doanh nghiệp tự nạp |
 | Hồ sơ, tài liệu nội bộ của công ty chủ chuỗi (quy trình, quy định, biểu mẫu sản xuất) | Giant bảo tạm để sau, có thể làm thành một app riêng rồi nối với app này. Đợt này chỉ làm phần truy xuất từ hộ nuôi tới xuất nhập khẩu |
 | Số hóa theo biểu mẫu thật: tờ khai xuất xứ, biên bản giao hàng công ty đang dùng | Chưa nhận được mẫu. Hiện có ba biểu mẫu chung của app (mục 3) |
 | Học theo hồ sơ sản xuất của hai doanh nghiệp Giant đang làm | Chưa nhận được hồ sơ: thư mục dự án không có, các phiên làm việc trước cũng không có. Giant gửi thì trợ lý đọc và chỉnh ô dữ liệu, biểu mẫu theo |
@@ -98,3 +98,7 @@ Giới hạn của phần này:
 ## 5. Về chi phí mã
 
 Tài liệu tính phí theo số mã cấp mỗi năm. App này tự tạo mã, không có phí theo mã. Chi phí còn lại là máy chủ, tên miền, giấy tem và công in; các khoản này tùy nhà cung cấp Giant chọn, chưa có báo giá nên không ghi số ở đây.
+
+## 6. Phần yêu cầu ngày 02/01/2027: 8 nhóm dữ liệu truy xuất toàn trình
+
+Chín mục bổ sung, chỗ nằm trong app, cách kiểm và phần còn lại: xem `docs/09-tam-nhom-du-lieu.md`.

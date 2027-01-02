@@ -1,5 +1,5 @@
 // Bộ nhớ đệm để mở app khi mất sóng. Không lưu dữ liệu API.
-const CACHE = 'txc-v6';
+const CACHE = 'txc-v7';
 const SHELL = [
   '/app', '/static/app.css', '/static/fonts.css', '/static/app.js', '/static/ui.js', '/static/admin.js', '/static/scan.js', '/static/queue.js',
   '/static/vendor/jsQR.js', '/static/vendor/exifr.js', '/static/icons/icon.svg', '/static/icons/icon-192.png', '/manifest.webmanifest',
