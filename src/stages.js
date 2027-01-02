@@ -10,6 +10,10 @@
 // opt: true ở việc → việc không bắt buộc, app không tự chọn sẵn khi gợi ý việc kế tiếp.
 // part: true ở việc → bán lẻ từng phần: ô kg là số kg bán lần này, không phải cân lại cả thùng.
 //   App cộng dồn các lần bán, không cho vượt số kg của thùng.
+// giong: true ở việc → tạo lô cua giống: tính bằng số con, không có kg, không gộp, không đóng thùng.
+//   Hộ nuôi quét mã lô giống ở việc "Thả giống"; app truy từ lô thu hoạch về trại giống qua nhật ký ao.
+// scan: true ở ô → ô có nút quét mã QR.
+// han: '<ô tên giấy>' ở ô ngày → ngày hết hạn của giấy đó; app báo công ty khi hết hạn hoặc còn dưới 30 ngày.
 // more: true ở ô → ô phụ, app gom vào mục "Ghi thêm (không bắt buộc)" để màn hình ghi chỉ còn vài ô chính.
 // money ở việc → việc mua bán, app tự thêm ô giá, thành tiền, trả tiền (xem MONEY bên dưới).
 //   side 'mua': người ghi là người nhận hàng, trả tiền cho bên giao (party).
@@ -28,9 +32,34 @@ const LOI = (more = true) => [
   F('kgLoi', 'Kg loại ra (chết, yếu, không đạt)', { type: 'n', more }),
   F('xuLyLoi', 'Hàng loại ra xử lý thế nào', { type: 's', opts: XU_LY_LOI, more: true }),
 ];
+// Kết quả kiểm tra dùng chung cho trại giống, đóng gói.
+export const KQ_KIEM = ['Đạt', 'Không đạt', 'Chưa kiểm'];
+export const TIEU_CHUAN = ['VietGAP', 'GlobalG.A.P.', 'ASC', 'BAP', 'Hữu cơ', 'Chưa có'];
+// Ghi rõ là vụ nuôi không dùng thuốc, để bảng 8 nhóm dữ liệu không báo thiếu.
+export const KHONG_THUOC = 'Vụ này không dùng thuốc';
 const SAN_BAY = ['Tân Sơn Nhất (TP.HCM)', 'Nội Bài (Hà Nội)', 'Đà Nẵng', 'Cần Thơ', 'Cà Mau'];
 
 export const STAGES = [
+  {
+    id: 'giong', name: 'Trại giống', short: 'Giống', icon: 'giong',
+    desc: 'Xuất cua giống cho hộ nuôi, ghi lứa giống và giấy tờ',
+    canCreate: true, needsApproval: true,
+    evs: [
+      { name: 'Xuất giống', creates: true, giong: true, f: [
+        F('maTrai', 'Mã trại giống', { pub: true, req: true, mem: true }),
+        F('maLua', 'Mã lứa giống', { pub: true, req: true }),
+        F('ngayXuat', 'Ngày xuất giống', { type: 'd', pub: true, req: true }),
+        F('soCon', 'Số con giống', { type: 'n', pub: true, req: true }),
+        F('giayTrai', 'Giấy của trại (tên giấy, số giấy)', { pub: true, mem: true }),
+        F('hanGiay', 'Giấy của trại có hạn đến', { type: 'd', pub: true, han: 'giayTrai' }),
+        F('kiemDich', 'Số giấy kiểm dịch giống', { pub: true }),
+        F('xetNghiem', 'Xét nghiệm bệnh', { type: 's', opts: KQ_KIEM, pub: true }),
+        F('soXN', 'Số phiếu xét nghiệm', { pub: true, more: true }),
+        F('noiXN', 'Nơi xét nghiệm', { pub: true, mem: true, more: true }),
+        F('coGiong', 'Cỡ giống', { pub: true, mem: true, more: true }),
+      ] },
+    ],
+  },
   {
     id: 'ho', name: 'Hộ nuôi', short: 'Nuôi', icon: 'ao',
     desc: 'Nuôi, khai thác, thu hoạch tại ao',
@@ -45,13 +74,17 @@ export const STAGES = [
         F('hinhThuc', 'Hình thức', { type: 's', opts: ['Nuôi', 'Nuôi kết hợp rừng', 'Khai thác tự nhiên'], pub: true, more: true }),
         F('banCho', 'Bán cho (lái, đại lý)', { mem: true, more: true }),
         F('vungNuoi', 'Mã vùng nuôi (nếu có)', { pub: true, more: true }),
+        F('tieuChuan', 'Tiêu chuẩn nuôi (nếu có)', { pub: true, sug: TIEU_CHUAN, mem: true, more: true }),
+        F('hanCN', 'Giấy chứng nhận tiêu chuẩn có hạn đến', { type: 'd', pub: true, more: true, han: 'tieuChuan' }),
       ] },
       { name: 'Cho ăn', diary: true, f: [
         F('ao', 'Ao', { pub: true }),
         F('thucAn', 'Loại thức ăn', { pub: true, mem: true }),
         F('luong', 'Lượng (kg)', { type: 'n' }),
+        F('soLoTA', 'Số lô thức ăn (in trên bao)', { mem: true }),
       ] },
       { name: 'Thả giống', diary: true, f: [
+        F('maLoGiong', 'Mã lô giống (quét tem của trại)', { pub: true, scan: true }),
         F('ao', 'Ao', { pub: true }),
         F('ngayTha', 'Ngày thả', { type: 'd', pub: true }),
         F('nguonGiong', 'Nguồn giống (cơ sở giống)', { pub: true }),
@@ -60,9 +93,19 @@ export const STAGES = [
       { name: 'Dùng thuốc, chế phẩm', diary: true, f: [
         F('ao', 'Ao', { pub: true }),
         F('tenSP', 'Tên thuốc, chế phẩm', { pub: true }),
-        F('lieuLuong', 'Liều lượng'),
+        F('soLoSP', 'Số lô (in trên bao bì)'),
+        F('lieuLuong', 'Liều lượng, lượng dùng'),
         F('ngayDung', 'Ngày dùng', { type: 'd', pub: true }),
         F('ngayNgung', 'Ngày ngưng dùng trước thu hoạch', { type: 'd', pub: true }),
+        F('loaiSP', 'Loại', { type: 's', opts: ['Thuốc', 'Chế phẩm sinh học', 'Hóa chất xử lý ao', KHONG_THUOC], pub: true }),
+      ] },
+      { name: 'Nhật ký nuôi', diary: true, f: [
+        F('ao', 'Ao', { pub: true }),
+        F('tinhTrang', 'Tình trạng cua', { type: 's', opts: ['Khỏe', 'Có con yếu', 'Có con chết'], pub: true }),
+        F('viecLam', 'Việc đã làm (thay nước, vệ sinh ao…)', { pub: true, sug: ['Thay nước', 'Vệ sinh ao', 'Kiểm tra cua', 'San ao'], mem: true }),
+        F('doMan', 'Độ mặn (phần nghìn)', { type: 'n', pub: true, more: true }),
+        F('doPH', 'Độ pH', { type: 'n', pub: true, more: true }),
+        F('conChet', 'Số con chết', { type: 'n', more: true }),
       ] },
     ],
   },
@@ -123,6 +166,15 @@ export const STAGES = [
         F('kg', 'Khối lượng sau phân loại (kg)', { type: 'n', pub: true }),
         ...LOI(false),
       ] },
+      { name: 'Giữ cua tại vựa', opt: true, f: [
+        F('ngayVao', 'Bắt đầu giữ từ ngày', { type: 'd', pub: true, req: true }),
+        F('ngayRa', 'Giữ đến ngày', { type: 'd', pub: true }),
+        F('cachGiu', 'Cách giữ', { type: 's', opts: ['Giữ khô, phun ẩm', 'Thả bể nước', 'Kho mát', 'Khác'], pub: true }),
+        F('hoaChat', 'Hóa chất, chất xử lý đã dùng (không dùng thì ghi Không)', { pub: true, sug: ['Không'], mem: true }),
+        F('nhietDo', 'Nhiệt độ nơi giữ (°C)', { type: 'n', pub: true, more: true }),
+        F('giayVua', 'Giấy của vựa (tên giấy, số giấy)', { pub: true, mem: true, more: true }),
+        F('hanGiay', 'Giấy của vựa có hạn đến', { type: 'd', pub: true, more: true, han: 'giayVua' }),
+      ] },
       { name: 'Giao cho công ty', f: [
         F('giaoCho', 'Giao cho', { req: true, mem: true }),
         F('kg', 'Khối lượng (kg)', { type: 'n', pub: true }),
@@ -168,6 +220,20 @@ export const STAGES = [
       ] },
       { name: 'Dán nhãn', f: [
         F('nhan', 'Mã in trên thùng'),
+      ] },
+      { name: 'Kiểm tra chất lượng', opt: true, f: [
+        F('chatLuong', 'Kết quả kiểm tra', { type: 's', opts: KQ_KIEM, pub: true, req: true }),
+        F('noiDungKiem', 'Đã kiểm những gì', { pub: true, sug: ['Cua sống khỏe, đủ càng', 'Sạch bùn, buộc dây chắc', 'Đúng cỡ, đúng loại'], mem: true }),
+        F('soPhieuKN', 'Số phiếu kiểm nghiệm (nếu có)', { pub: true, more: true }),
+        F('noiKN', 'Nơi kiểm nghiệm', { pub: true, mem: true, more: true }),
+        F('ngayKN', 'Ngày kiểm nghiệm', { type: 'd', pub: true, more: true }),
+      ] },
+      { name: 'Kiểm dịch, chứng thư', opt: true, f: [
+        F('soGiay', 'Số giấy chứng nhận kiểm dịch', { pub: true }),
+        F('coQuan', 'Cơ quan cấp', { pub: true, mem: true }),
+        F('ngayCap', 'Ngày cấp', { type: 'd', pub: true }),
+        F('soChungThu', 'Số chứng thư (nếu có)', { pub: true }),
+        F('hanGiay', 'Chứng thư có hạn đến', { type: 'd', pub: true, han: 'soChungThu' }),
       ] },
     ],
   },
@@ -253,6 +319,7 @@ export const STAGES = [
         F('cuaKhau', 'Cửa khẩu xuất', { pub: true, sug: ['Móng Cái', 'Hữu Nghị', 'Lào Cai', 'Sân bay Nội Bài', 'Sân bay Tân Sơn Nhất'], mem: true }),
         F('kg', 'Khối lượng (kg)', { type: 'n', pub: true }),
         F('thung', 'Số thùng', { type: 'n', pub: true }),
+        F('container', 'Số container (nếu có)', { more: true }),
         LOAI(),
       ] },
     ],
@@ -271,6 +338,7 @@ export const STAGES = [
       { name: 'Thông quan xuất', f: [
         F('cuaKhauXuat', 'Cửa khẩu xuất', { pub: true }),
         F('toKhaiHQ', 'Số tờ khai hải quan'),
+        F('container', 'Số container (nếu có)'),
         F('niemPhong', 'Số niêm phong'),
       ] },
       { name: 'Qua biên', f: [
@@ -346,6 +414,10 @@ export const stageName = (id) => STAGE[id]?.name || id;
 export const KIEM_SOAT = 'Công ty kiểm soát';
 // Công ty đính chính khối lượng của một lô: không sửa đè số cũ, ghi thành một lần ghi có lý do.
 export const SUA_KG = 'Công ty sửa khối lượng';
+// Lấy một phần kg của lô nguồn để ghép: app tự ghi vào lô nguồn số kg còn lại. Hủy ghép thì ghi trả lại đúng số đó.
+export const LAY_GHEP = 'Lấy kg ghép lô';
+export const TRA_GHEP = 'Trả lại kg đã ghép';
+export const laChuyenKg = (e) => e.via === 'lay-ghep' || e.via === 'tra-ghep';
 export const SYSTEM_TYPES = ['Tạo lô', 'Gộp lô', 'Tách lô', 'Đóng thùng', 'Gán tem', KIEM_SOAT, SUA_KG];
 
 export function evDef(role, type) {
@@ -370,10 +442,11 @@ export function isPrivateField(role, key) {
 export function fieldLabel(role, key) {
   return fieldDef(role, key)?.label || EXTRA_LABELS[key] || key;
 }
-const EXTRA_LABELS = { kgTruoc: 'Khối lượng trước lần ghi này (kg)', lyDoLech: 'Lý do chênh khối lượng', conLai: 'Phần còn lại', ketQua: 'Kết quả kiểm soát', ghiChu: 'Ghi chú', tuLo: 'Gộp từ lô', thanhLo: 'Tách thành', haoHut: 'Hao hụt khi tách', nguon: 'Nguồn', soThung: 'Số thùng', tien: 'Thành tiền', tienVnd: 'Quy ra tiền Việt (đồng)', nguoiTra: 'Bên trả tiền', nguoiNhan: 'Bên nhận tiền', hoaHong: 'Hoa hồng mua hộ (đồng)', traThay: 'Người trả thay' };
+const EXTRA_LABELS = { layRa: 'Số kg chuyển (kg)', vaoLo: 'Lô ghép', phanKg: 'Phần kg của mã này', kgTruoc: 'Khối lượng trước lần ghi này (kg)', lyDoLech: 'Lý do chênh khối lượng', conLai: 'Phần còn lại', ketQua: 'Kết quả kiểm soát', ghiChu: 'Ghi chú', tuLo: 'Gộp từ lô', thanhLo: 'Tách thành', haoHut: 'Hao hụt khi tách', nguon: 'Nguồn', soThung: 'Số thùng', tien: 'Thành tiền', tienVnd: 'Quy ra tiền Việt (đồng)', nguoiTra: 'Bên trả tiền', nguoiNhan: 'Bên nhận tiền', hoaHong: 'Hoa hồng mua hộ (đồng)', traThay: 'Người trả thay' };
 
 // Bước nghiệp vụ theo kiểu GS1 EPCIS (CBV) để xuất tệp.
 export const BIZSTEP = {
+  'Xuất giống': 'commissioning', 'Nhật ký nuôi': 'inspecting', 'Giữ cua tại vựa': 'storing', 'Kiểm tra chất lượng': 'inspecting', 'Kiểm dịch, chứng thư': 'inspecting',
   'Thu hoạch': 'commissioning', 'Tạo lô': 'commissioning', 'Thả giống': 'commissioning',
   'Dùng thuốc, chế phẩm': 'treating', 'Mua tại ao': 'receiving', 'Nhận gom': 'receiving',
   'Nhập vựa': 'receiving', 'Nhận hàng': 'receiving', 'Nhận tại cửa khẩu': 'receiving', 'Nhập kho': 'storing',

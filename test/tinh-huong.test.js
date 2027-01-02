@@ -129,9 +129,10 @@ after(() => {
 });
 
 // ---------- giá trị điền thử cho từng ô ----------
-const COUNT = ['thung', 'soHo', 'conChet', 'soKien', 'soLuong'];
+const COUNT = ['thung', 'soHo', 'conChet', 'soKien', 'soLuong', 'soCon'];
 const KGK = ['kg', 'kgVao', 'kgLoi', 'kgBi', 'kgKeKhai', 'luong'];
-const PAST = ['ngayTha', 'ngayDung', 'ngayCap'];
+const PAST = ['ngayTha', 'ngayDung', 'ngayCap', 'ngayXuat', 'ngayVao', 'ngayKN'];
+let LO_GIONG = ''; // lô cua giống giả định để thử ô quét mã lô giống
 function fullData(e, ref = 100) {
   const d = {};
   const hasIn = e.f.some((f) => f.k === 'kgVao'), hasLoi = e.f.some((f) => f.k === 'kgLoi');
@@ -141,7 +142,8 @@ function fullData(e, ref = 100) {
       d[f.k] = f.k === 'kg' ? String(e.part ? 2 : hasIn ? ref - 2 : hasLoi ? ref - 1 : ref)
         : f.k === 'kgVao' ? String(ref) : f.k === 'kgLoi' ? '1' : f.k === 'kgBi' ? String(ref + 3) : f.k === 'kgKeKhai' ? String(hasLoi ? ref - 1 : ref)
           : f.k === 'luong' ? '2,5' : f.k === 'nhietDo' ? '4,5' : COUNT.includes(f.k) ? '3' : '7';
-    } else if (f.type === 'd') d[f.k] = PAST.includes(f.k) ? ymd(-1) : f.k === 'ngayNgung' ? ymd(0) : ymd(300);
+    } else if (f.k === 'maLoGiong') d[f.k] = LO_GIONG;
+    else if (f.type === 'd') d[f.k] = PAST.includes(f.k) ? ymd(-1) : f.k === 'ngayNgung' ? ymd(0) : ymd(300);
     else if (f.type === 's') d[f.k] = f.opts[0];
     else d[f.k] = f.k === 'maHo' || f.k === 'tuHo' ? 'H11' : `Thử ${f.label.replace(/[()",]/g, '').slice(0, 24)}`;
   }
@@ -153,7 +155,8 @@ const saved = (r) => r.events[0].data;
 
 // =====================================================================
 test('A. Từng khâu, từng việc: nhập đủ mọi ô thì lưu đủ', async (t) => {
-  for (const s of STAGES) for (const e of s.evs) {
+  LO_GIONG = is(await mkLot(admin, 'giong', 'Xuất giống', { maTrai: 'TG-THU', maLua: 'LUA-THU', ngayXuat: ymd(-3), soCon: '90000' }), 200).lot.code;
+  for (const s of STAGES) for (const e of s.evs.filter((x) => !x.giong)) {
     await C(t, 'A. Nhập đủ mọi ô ở từng việc', `${s.name} · ${e.name}: điền tất cả ${e.f.length} ô`, 'Lưu được, mọi ô đã điền đều có trong lần ghi', async () => {
       const lot = e.diary ? null : await newLot(100);
       const d = fullData(e);
@@ -169,9 +172,9 @@ test('A. Từng khâu, từng việc: nhập đủ mọi ô thì lưu đủ', as
     await C(t, 'A. Nhập đủ mọi ô ở từng việc', `${s.name} · ${e.name}: tạo lô mới, điền tất cả ô`, 'Tạo được lô, khối lượng lô bằng ô khối lượng', async () => {
       const d = fullData(e);
       const r = is(await mkLot(admin, s.id, e.name, d), 200);
-      near(r.lot.kg, Number(d.kg));
+      if (e.giong) { assert.equal(r.lot.soCon, Number(d.soCon)); assert.equal(r.lot.kg, null); } else near(r.lot.kg, Number(d.kg));
       for (const f of e.f) if (!f.money) assert.ok(r.event.data[f.k] != null, `thiếu ô ${f.k}`);
-      return `lô ${r.lot.kg} kg`;
+      return e.giong ? `lô ${r.lot.soCon} con giống` : `lô ${r.lot.kg} kg`;
     });
   }
 });

@@ -4,17 +4,21 @@ import path from 'node:path';
 import express from 'express';
 import { config } from './config.js';
 import { one, all, run, insert, update, tx, audit, nhoTam, getSettings, saveSettings, lotRow, eventRow, placeRow, tagRow, DEFAULT_SETTINGS, codePrefix, codePatternError, codeSample, DEFAULT_CODE_PATTERN } from './db.js';
-import { needLogin, needAdmin, login, endSession, publicUser, makeLinkToken, linkUrl, defaultNeedsApproval } from './auth.js';
-import { publicStages, STAGE, stageName, evDef, LY_DO_GIAM, LY_DO_TANG } from './stages.js';
-import { resolveCode, stageInfo, lotDetail, bundle, toCsv, warningsOf, publicView, ancestors, descendants, lotsByIds, eventsOf } from './trace.js';
-import { createLot, recordEvent, mergeLots, splitLot, makeBoxes, packBoxes, createTagBatch, assignTag, confirmEvent, voidEvent, savePhieu, UserError, canDo, curKg, soldKg, controlSign, adjustKg } from './service.js';
+import { needLogin, needAdmin, needXem, chanCoSo, coMatKhau, login, endSession, publicUser, makeLinkToken, linkUrl, defaultNeedsApproval } from './auth.js';
+import { publicStages, STAGE, stageName, evDef, isPrivateField, laChuyenKg, LY_DO_GIAM, LY_DO_TANG } from './stages.js';
+import { resolveCode, stageInfo, lotDetail, bundle, toCsv, warningsOf, publicView, ancestors, descendants, lotsByIds, eventsChuoi } from './trace.js';
+import { nhom8, goi8Nhom, csv8Nhom } from './nhom8.js';
+import { giaySapHet, dsThuTruocNgung } from './canh-bao.js';
+import { dongY, ghiDongY } from './cong-khai.js';
+import { createLot, recordEvent, mergeLots, splitLot, makeBoxes, packBoxes, createTagBatch, assignTag, confirmEvent, voidEvent, savePhieu, UserError, canDo, curKg, kgCon, soldKg, thongTinGiong, controlSign, adjustKg } from './service.js';
 import { controlReport, defaultRange } from './control.js';
 import { giaoNhanPage, bangKePage, phieuLoPage } from './forms.js';
 import { moneyRows, payMoney, payMany, voidPayment, listPrices, currentPrices, addPrice, delPrice, moneyXlsx, currencies, cleanCurrencies, moneyEvents } from './money.js';
 import { phieuTemplate, readPhieu, phieuResult, exportEvents } from './xlsx.js';
 import { labelsPage, publicPage, crabTypePage, qrSvg, qrUrl, LABEL_SIZES } from './render.js';
+import { chonTieng } from './ngon-ngu.js';
 import { readPhoto } from './ocr.js';
-import { nowIso, num, rid, hashPw, todayYmd, esc } from './util.js';
+import { nowIso, num, rid, hashPw, todayYmd, esc, maGs1, coSoCanCuoc, LOI_CAN_CUOC } from './util.js';
 
 const photoDir = () => path.join(config.dataDir, 'anh');
 const wrap = (fn) => async (req, res, next) => {
@@ -27,9 +31,17 @@ const s = (v, n = 200) => String(v ?? '').trim().slice(0, n);
 // Điều kiện "cột có chứa chữ cần tìm", không phân biệt chữ hoa, chữ thường (chữ cái không dấu).
 const co = (cot) => `instr(upper(${cot}), upper(?)) > 0`;
 
+// Mọi chữ gửi lên đều được soát: thấy số giống số căn cước thì từ chối cả lần ghi, không lưu gì.
+// Ô mã GS1 có cách kiểm riêng (mã 12 số có thể bắt đầu bằng 0), mật khẩu không lưu dạng chữ nên bỏ qua.
+const KHONG_SOAT = new Set(['gtin', 'gln', 'password']);
+const coCanCuoc = (v, sau = 0) => (typeof v === 'string' || typeof v === 'number' ? coSoCanCuoc(v) : v && typeof v === 'object' && sau < 8 ? Object.entries(v).some(([k, x]) => !KHONG_SOAT.has(k) && coCanCuoc(x, sau + 1)) : false);
+// Người này đã tham gia lô: tạo lô, hoặc có lần ghi còn hiệu lực ở chính lô đó.
+const daThamGia = (u, lotId) => u.kind === 'admin' || u.kind === 'coso' || !!one('SELECT 1 FROM lots WHERE id=? AND created_by=? UNION SELECT 1 FROM events WHERE lot_id=? AND by_user=? AND void=0', lotId, u.id, lotId, u.id);
+
 export function apiRouter() {
   const r = express.Router();
   r.use(express.json({ limit: '2mb' }));
+  r.use((req, res, next) => (req.method !== 'GET' && req.body && !Buffer.isBuffer(req.body) && coCanCuoc(req.body) ? res.status(400).json({ error: LOI_CAN_CUOC }) : next()));
 
   // ---------- phiên ----------
   r.post('/login', login);
@@ -41,7 +53,7 @@ export function apiRouter() {
       settings: { company: S.company, product: S.product, sci: S.sci, origin: S.origin, hasPhoto: !!S.productPhoto },
       places: req.user ? placesFor(req.user) : [],
       // Loại tiền, tỉ giá và giá đang dùng: chỉ người ở khâu và công ty thấy, hộ nuôi không thấy.
-      money: req.user && req.user.kind !== 'farmer' && req.user.kind !== 'helper'
+      money: req.user && ['admin', 'worker'].includes(req.user.kind)
         ? { currencies: currencies(S), prices: currentPrices(req.user.kind === 'admin' ? '' : req.user.role) }
         : { currencies: [], prices: [] },
       ocr: config.ocrEnabled, baseUrl: config.baseUrl, codePrefix: codePrefix(), now: nowIso(),
@@ -51,6 +63,7 @@ export function apiRouter() {
   });
 
   r.use(needLogin);
+  r.use(chanCoSo);
 
   // ---------- tra mã ----------
   r.get('/lookup/:code', wrap((req, res) => {
@@ -60,14 +73,18 @@ export function apiRouter() {
     const l = x.lot;
     const kids = all('SELECT child FROM lot_links WHERE parent=?', l.id).length;
     // Ba lần ghi gần nhất để người quét biết hàng vừa qua đâu (không kèm giá, tên người).
-    const recent = req.user.kind === 'farmer' || req.user.kind === 'helper' ? [] : eventsOf([...ancestors(l.id), l.id]).slice(-3).reverse()
+    const nha = req.user.kind === 'farmer' || req.user.kind === 'helper';
+    const evs = nha ? [] : eventsChuoi(l.id).filter((e) => !laChuyenKg(e));
+    const recent = evs.slice(-3).reverse()
       .map((e) => ({ type: e.type, role: e.role, at: e.at, dateOnly: e.dateOnly, kg: num(e.data?.kg), confirmed: e.confirmed }));
     // Việc gần nhất mỗi khâu đã ghi vào mã này, để app chọn sẵn việc kế tiếp. Bỏ qua việc app tự ghi (gộp lô, tách lô) và lần ghi đã hủy.
     const lastByRole = {};
-    if (req.user.kind !== 'farmer' && req.user.kind !== 'helper') for (const e of eventsOf([...ancestors(l.id), l.id])) if (!e.void && evDef(e.role, e.type)) lastByRole[e.role] = e.type;
+    for (const e of evs) if (evDef(e.role, e.type)) lastByRole[e.role] = e.type;
     // Lô này (hoặc lô gốc) đã có lần mua hộ: tiền hàng đã ghi ở lần đó. Chỉ báo có hay không, không kèm tên, giá.
-    const daMuaHo = req.user.kind !== 'farmer' && req.user.kind !== 'helper' && eventsOf([...ancestors(l.id), l.id]).some((e) => !e.void && e.data?.muaHo);
-    res.json({ kind: 'lot', code: x.code, recent, lastByRole, daMuaHo, lot: { id: l.id, code: l.code, kind: l.kind, product: l.product, kg: l.kg, curKg: curKg(l), daBan: soldKg(l), boxes: l.boxes, maHo: l.maHo, xa: l.xa, status: l.status, owner: l.owner, buyer: l.buyer, packer: l.packer, children: kids }, stage: stageInfo(l.id) }) ;
+    const daMuaHo = evs.some((e) => e.data?.muaHo);
+    // Tên chủ hàng, người mua, nơi đóng gói: chỉ trả cho người đã tham gia lô này.
+    const ten = daThamGia(req.user, l.id) ? { owner: l.owner, buyer: l.buyer, packer: l.packer } : {};
+    res.json({ kind: 'lot', code: x.code, recent, lastByRole, daMuaHo, lot: { id: l.id, code: l.code, kind: l.kind, product: l.product, kg: l.kg, curKg: curKg(l), daBan: soldKg(l), boxes: l.boxes, maHo: l.maHo, xa: l.xa, status: l.status, ...ten, children: kids, kgCon: kgCon(l), ...(l.kind === 'giong' ? { giong: thongTinGiong(l) } : {}) }, stage: stageInfo(l.id) });
   }));
 
   // ---------- lô ----------
@@ -76,7 +93,7 @@ export function apiRouter() {
     const q = s(req.query.q).toUpperCase();
     const lim = Math.min(500, Number(req.query.limit) || 100);
     let rows;
-    if (req.user.kind !== 'admin') {
+    if (req.user.kind !== 'admin' && req.user.kind !== 'coso') {
       rows = all(`SELECT DISTINCT l.* FROM lots l JOIN events e ON e.lot_id=l.id WHERE e.by_user=? ${q ? `AND ${co('l.code')}` : ''} ORDER BY l.updated_at DESC LIMIT ?`, ...[req.user.id, ...(q ? [q] : []), lim]);
     } else {
       const st = s(req.query.status);
@@ -89,13 +106,16 @@ export function apiRouter() {
     }
     res.json({ lots: rows.map(lotRow).map((l) => ({ ...l, stage: stageInfo(l.id).cur })) });
   }));
-  r.get('/lots/:id', needAdmin, wrap((req, res) => {
+  r.get('/lots/:id', needXem, wrap((req, res) => {
     const d = lotDetail(req.params.id);
     if (!d) return res.status(404).json({ error: 'Không thấy lô.' });
     d.lot.curKg = curKg(d.lot);
     // Sổ kiểm soát của chuỗi hàng chứa lô này (mua vào, hiện còn, hao hụt, các điểm chênh).
+    d.lot.kgCon = kgCon(d.lot);
     d.control = controlReport({ lotId: d.lot.id }).chains[0] || null;
-    res.json(d);
+    d.nhom8 = nhom8(d.lot.id);
+    if (d.lot.kind === 'giong') d.lot.giong = thongTinGiong(d.lot);
+    res.json(req.user.kind === 'coso' ? boRieng(d) : d);
   }));
   r.patch('/lots/:id', needAdmin, wrap((req, res) => {
     const l = one('SELECT * FROM lots WHERE id=?', req.params.id);
@@ -116,13 +136,19 @@ export function apiRouter() {
     audit(req.user.id, 'sua-lo', l.code, p);
     res.json({ ok: true });
   }));
+  // Cơ sở đứng tên mã xem lô: bỏ giá, tiền, ô riêng, ảnh, ghi chú nội bộ và giấy tờ, vị trí của các điểm.
+  const boRieng = (d) => {
+    const sach = (e) => ({ ...e, data: Object.fromEntries(Object.entries(e.data || {}).filter(([k]) => !isPrivateField(e.role, k))), photos: [], ocrKeys: [], note: '' });
+    return { ...d, events: d.events.map(sach), diary: d.diary.map(sach), places: d.places.map((p) => ({ id: p.id, code: p.code, name: p.name, role: p.role, kind: p.kind })) };
+  };
   r.post('/lots/merge', wrap((req, res) => res.json(mergeLots(req.body || {}, req.user))));
   // Lô đang mở gần đây để người đóng thùng chọn (không cần quét nếu vừa nhập).
   r.get('/lots-open', wrap((req, res) => {
     if (!canDo(req.user, 'canBox')) return res.status(403).json({ error: 'Khâu của bạn không đóng thùng.' });
     const since = nowIso(new Date(Date.now() - 7 * 864e5));
     const rows = all("SELECT * FROM lots WHERE status='dang-theo-doi' AND kind IN ('ho','gom','lo') AND updated_at>=? ORDER BY updated_at DESC LIMIT 60", since).map(lotRow);
-    res.json({ lots: rows.map((l) => ({ id: l.id, code: l.code, kind: l.kind, kg: l.kg, curKg: curKg(l), maHo: l.maHo, xa: l.xa, source: l.source, updatedAt: l.updatedAt })) });
+    // Người chưa tham gia lô chỉ thấy mã lô, mã hộ, số kg; không thấy ghi chú nguồn hàng (có thể là tên người).
+    res.json({ lots: rows.map((l) => ({ id: l.id, code: l.code, kind: l.kind, kg: l.kg, curKg: curKg(l), kgCon: kgCon(l), maHo: l.maHo, xa: l.xa, source: l.maHo || daThamGia(req.user, l.id) ? l.source : '', updatedAt: l.updatedAt })).filter((l) => l.kgCon == null || l.kgCon > 0) });
   }));
   r.post('/dong-thung', wrap((req, res) => res.json(packBoxes(req.body || {}, req.user))));
   r.post('/lots/:id/split', wrap((req, res) => res.json(splitLot(req.params.id, req.body || {}, req.user))));
@@ -219,8 +245,8 @@ export function apiRouter() {
   }));
 
   // ---------- tổng quan ----------
-  r.get('/dashboard', needAdmin, wrap((req, res) => res.json(nhoTam('tong-quan', () => {
-    const active = all("SELECT * FROM lots WHERE status='dang-theo-doi' ORDER BY updated_at DESC LIMIT 300").map(lotRow);
+  r.get('/dashboard', needXem, wrap((req, res) => res.json(nhoTam('tong-quan ' + todayYmd(), () => {
+    const active = all("SELECT * FROM lots WHERE status='dang-theo-doi' AND kind!='giong' ORDER BY updated_at DESC LIMIT 300").map(lotRow);
     const S = getSettings();
     const byStage = {};
     const warns = [];
@@ -243,11 +269,12 @@ export function apiRouter() {
     return {
       figures: { lots: active.length, kg: active.reduce((a, l) => a + (num(l.kg) || 0), 0), hos, warns: warns.length, todayEvents: todayN, pending },
       byStage, lots: list.slice(0, 100), warnings: warns.slice(0, 40), setupMissing: missing,
+      giay: giaySapHet().slice(0, 60), thuoc: dsThuTruocNgung().slice(0, 60),
     };
   }))));
 
   // ---------- kiểm soát sản lượng (công ty chủ chuỗi) ----------
-  r.get('/kiem-soat', needAdmin, wrap((req, res) => {
+  r.get('/kiem-soat', needXem, wrap((req, res) => {
     const d = defaultRange();
     const from = day(req.query.from) || d.from, to = day(req.query.to) || d.to;
     const hoi = { from: from + 'T00:00:00+07:00', to: to + 'T23:59:59+07:00', q: s(req.query.q, 60), lotId: s(req.query.lot, 64) };
@@ -256,13 +283,24 @@ export function apiRouter() {
   r.post('/kiem-soat/:lotId', needAdmin, wrap((req, res) => res.json(controlSign(req.params.lotId, req.body || {}, req.user))));
 
   // ---------- xuất dữ liệu ----------
-  r.get('/export/:id.json', needAdmin, wrap((req, res) => {
+  // Gói 8 nhóm dữ liệu, bản nháp.
+  r.get(['/export/:id/8-nhom.json', '/export/:id/8-nhom.csv'], needXem, wrap((req, res) => {
+    const g = goi8Nhom(req.params.id);
+    if (!g) return res.status(404).json({ error: 'Không thấy lô, hoặc đây là lô cua giống (gói 8 nhóm lập theo lô cua thương phẩm).' });
+    const csv = req.path.endsWith('.csv');
+    res.setHeader('Content-Disposition', `attachment; filename="8-nhom-${g.maLo.replace(/[^\w.-]/g, '-')}-ban-nhap.${csv ? 'csv' : 'json'}"`);
+    audit(req.user.id, 'xuat-8-nhom', g.maLo);
+    if (!csv) return res.json(g);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.send('\ufeff' + csv8Nhom(g));
+  }));
+  r.get('/export/:id.json', needXem, wrap((req, res) => {
     const b = bundle(req.params.id);
     if (!b) return res.status(404).json({ error: 'Không thấy lô.' });
     if (req.query.dl) res.setHeader('Content-Disposition', `attachment; filename="${b.maTruyXuat}.json"`);
     res.json(b);
   }));
-  r.get('/export/:id.csv', needAdmin, wrap((req, res) => {
+  r.get('/export/:id.csv', needXem, wrap((req, res) => {
     const b = bundle(req.params.id);
     if (!b) return res.status(404).json({ error: 'Không thấy lô.' });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -281,10 +319,10 @@ export function apiRouter() {
   }));
   r.post('/users', needAdmin, wrap((req, res) => {
     const b = req.body || {};
-    const kind = ['worker', 'farmer', 'helper', 'admin'].includes(b.kind) ? b.kind : 'worker';
+    const kind = ['worker', 'farmer', 'helper', 'admin', 'coso'].includes(b.kind) ? b.kind : 'worker';
     const name = s(b.name, 80);
     if (!name) throw new UserError('Nhập tên gọi.');
-    const role = kind === 'worker' ? b.role : kind === 'admin' ? null : 'ho';
+    const role = kind === 'worker' ? b.role : coMatKhau(kind) ? null : 'ho';
     if (kind === 'worker' && !STAGE[role]) throw new UserError('Chọn khâu.');
     const hh = kind === 'helper' ? cleanHouseholds(b.households) : null;
     if (kind === 'helper' && !hh.length) throw new UserError('Nhập ít nhất 1 hộ (tối đa 20).');
@@ -293,14 +331,14 @@ export function apiRouter() {
     if (/\b\d{9}\b|\b\d{12}\b/.test(`${name} ${b.note || ''}`)) throw new UserError('Không ghi số căn cước, số điện thoại vào app. Chỉ dùng tên gọi và mã hộ.');
     const id = rid('u');
     const row = { id, kind, name, role, ma_ho: maHo, xa: s(b.xa, 60) || null, households: hh, place_id: s(b.placeId) || null, needs_approval: b.needsApproval != null ? (b.needsApproval ? 1 : 0) : defaultNeedsApproval(kind, role), active: 1, note: s(b.note) || null, created_at: nowIso() };
-    if (kind === 'admin') {
+    if (coMatKhau(kind)) {
       const lg = s(b.login, 40);
-      if (!lg || String(b.password || '').length < 8) throw new UserError('Tài khoản công ty cần tên đăng nhập và mật khẩu từ 8 ký tự.');
+      if (!lg || String(b.password || '').length < 8) throw new UserError('Tài khoản công ty, cơ sở đứng tên mã cần tên đăng nhập và mật khẩu từ 8 ký tự.');
       if (one('SELECT 1 FROM users WHERE login=?', lg)) throw new UserError('Tên đăng nhập đã có.');
       row.login = lg; row.pw = hashPw(b.password);
     }
     insert('users', row);
-    if (kind !== 'admin') makeLinkToken(id);
+    if (!coMatKhau(kind)) makeLinkToken(id);
     audit(req.user.id, 'tao-nguoi-dung', id, { kind, role, name });
     const u = one('SELECT * FROM users WHERE id=?', id);
     res.json({ user: { ...publicUser(u), link: linkUrl(u) } });
@@ -322,21 +360,40 @@ export function apiRouter() {
     if ('role' in b && u.kind === 'worker' && STAGE[b.role]) p.role = b.role;
     if ('households' in b && u.kind === 'helper') p.households = cleanHouseholds(b.households);
     if ('note' in b) p.note = s(b.note) || null;
-    if (b.password && u.kind === 'admin') {
+    if (b.password && coMatKhau(u.kind)) {
       if (String(b.password).length < 8) throw new UserError('Mật khẩu từ 8 ký tự.');
       p.pw = hashPw(b.password);
+      // Đổi mật khẩu thì các máy khác đang mở tài khoản này phải đăng nhập lại.
+      if (u.id !== req.user.id) run('DELETE FROM sessions WHERE user_id=?', u.id);
     }
     update('users', u.id, p);
     audit(req.user.id, 'sua-nguoi-dung', u.id, { ...p, pw: p.pw ? '***' : undefined });
     res.json({ ok: true });
   }));
   r.post('/users/:id/link', needAdmin, wrap((req, res) => {
-    const u = one("SELECT * FROM users WHERE id=? AND kind!='admin'", req.params.id);
+    const u = one("SELECT * FROM users WHERE id=? AND kind NOT IN ('admin','coso')", req.params.id);
     if (!u) return res.status(404).json({ error: 'Không thấy người dùng.' });
     makeLinkToken(u.id);
     run('DELETE FROM sessions WHERE user_id=?', u.id);
     audit(req.user.id, 'doi-duong-dan', u.id);
     res.json({ link: linkUrl(one('SELECT * FROM users WHERE id=?', u.id)) });
+  }));
+  // ---------- hộ đồng ý hay không đồng ý hiện mã hộ trên trang người mua ----------
+  const hoCua = (u) => (u.kind === 'farmer' ? [u.maHo] : u.kind === 'helper' ? (u.households || []).map((h) => h.maHo) : []);
+  r.get('/cong-khai', wrap((req, res) => {
+    if (req.user.kind === 'worker') return res.status(403).json({ error: 'Chỉ hộ nuôi và công ty xem được phần này.' });
+    const ds = req.user.kind === 'admin'
+      ? all("SELECT ma_ho FROM lots WHERE ma_ho IS NOT NULL AND ma_ho<>'' UNION SELECT ma_ho FROM users WHERE ma_ho IS NOT NULL AND ma_ho<>'' UNION SELECT ma_ho FROM places WHERE ma_ho IS NOT NULL AND ma_ho<>'' UNION SELECT ma_ho FROM ho_cong_khai ORDER BY 1 LIMIT 2000").map((x) => x.ma_ho)
+      : hoCua(req.user);
+    res.json({ ds: ds.map(dongY) });
+  }));
+  r.post('/cong-khai', wrap((req, res) => {
+    const maHo = s(req.body?.maHo, 20).toUpperCase();
+    if (!maHo) throw new UserError('Nhập mã hộ.');
+    if (typeof req.body?.dongY !== 'boolean') throw new UserError('Chọn đồng ý hoặc không đồng ý.');
+    if (req.user.kind !== 'admin' && !hoCua(req.user).includes(maHo)) return res.status(403).json({ error: 'Bạn chỉ chọn được cho hộ của mình.' });
+    const kq = tx(() => { const k = ghiDongY(maHo, req.body.dongY, req.user.id); audit(req.user.id, 'cong-khai-ma-ho', maHo, { dongY: req.body.dongY }); return k; });
+    res.json(kq);
   }));
   r.get('/qr.svg', needAdmin, wrap(async (req, res) => {
     const text = s(req.query.text, 500);
@@ -354,7 +411,7 @@ export function apiRouter() {
     if (!code) code = `DD-${(STAGE[b.role] ? b.role : 'x').toUpperCase()}-${rid().slice(-5).toUpperCase()}`;
     if (one('SELECT 1 FROM places WHERE code=?', code)) throw new UserError('Mã địa điểm đã có.');
     const id = rid('p');
-    insert('places', { id, code, name, role: STAGE[b.role] ? b.role : null, kind: b.kind === 'ao' ? 'ao' : 'diem', lat, lng, src: lat != null ? s(b.src) || 'tay' : null, ma_ho: s(b.maHo, 20).toUpperCase() || null, xa: s(b.xa, 60) || null, address: s(b.address) || null, certs: cleanCerts(b.certs), created_at: nowIso() });
+    insert('places', { id, code, name, role: STAGE[b.role] ? b.role : null, kind: b.kind === 'ao' ? 'ao' : 'diem', lat, lng, src: lat != null ? s(b.src) || 'tay' : null, ma_ho: s(b.maHo, 20).toUpperCase() || null, xa: s(b.xa, 60) || null, address: s(b.address) || null, gln: maGs1(b.gln, 'gln') || null, certs: cleanCerts(b.certs), created_at: nowIso() });
     audit(req.user.id, 'tao-diem', code);
     res.json({ place: placeRow(one('SELECT * FROM places WHERE id=?', id)) });
   }));
@@ -368,6 +425,7 @@ export function apiRouter() {
     if ('role' in b) p.role = STAGE[b.role] ? b.role : null;
     if ('kind' in b) p.kind = b.kind === 'ao' ? 'ao' : 'diem';
     if ('certs' in b) p.certs = cleanCerts(b.certs);
+    if ('gln' in b) p.gln = maGs1(b.gln, 'gln') || null;
     update('places', p0.id, p);
     audit(req.user.id, 'sua-diem', p0.code, p);
     res.json({ ok: true });
@@ -387,6 +445,9 @@ export function apiRouter() {
   r.put('/settings', needAdmin, wrap((req, res) => {
     const b = req.body || {}, p = {}, S0 = getSettings();
     for (const k of ['company', 'address', 'hotline', 'product', 'sci', 'hs', 'origin', 'website', 'packerCode', 'productEn']) if (k in b) p[k] = s(b[k], 200);
+    // Mã GS1: chỉ nhận mã công ty nhập, sai số cuối thì từ chối. App không tạo mã.
+    if ('gtin' in b) p.gtin = maGs1(b.gtin, 'gtin');
+    if ('gln' in b) p.gln = maGs1(b.gln, 'gln');
     if ('currencies' in b) p.currencies = cleanCurrencies(b.currencies);
     if ('crabTypes' in b) { const c = cleanCrabTypes(b.crabTypes, S0.crabTypes, S0.crabTypeSeq); p.crabTypes = c.types; p.crabTypeSeq = c.seq; }
     if ('productPhoto' in b) p.productPhoto = b.productPhoto && one('SELECT 1 FROM photos WHERE id=?', b.productPhoto) ? b.productPhoto : null;
@@ -445,7 +506,7 @@ function cleanCrabTypes(list, old = [], seq = 0) {
     const keep = (old || []).find((o) => o.code === String(t.code || '').toUpperCase() && !seen.has(o.code));
     const code = keep ? keep.code : `${codePrefix()}-L${String(++n).padStart(2, '0')}`;
     seen.add(code);
-    out.push({ code, name, note: s(t.note, 300) });
+    out.push({ code, name, note: s(t.note, 300), gtin: maGs1(t.gtin, 'gtin') });
   }
   return { types: out, seq: n };
 }
@@ -473,7 +534,7 @@ export function pageRoutes(app) {
     const code = String(req.params.code || '').toUpperCase().slice(0, 60);
     if (crabType(code)) return res.redirect(`/sp/${encodeURIComponent(code)}`);
     const t = one('SELECT * FROM tags WHERE code=?', code);
-    const staff = req.user && req.user.kind !== 'farmer';
+    const staff = req.user && req.user.kind !== 'farmer' && req.user.kind !== 'coso';
     if (t) run(`UPDATE tags SET ${staff ? 'staff_scans=staff_scans+1' : 'scans=scans+1, last_scan=?'} WHERE id=?`, ...(staff ? [t.id] : [nowIso(), t.id]));
     if (staff) return res.redirect(`/app/ghi/${encodeURIComponent(code)}`);
     res.redirect(`/xem/${encodeURIComponent(code)}`);
@@ -482,7 +543,7 @@ export function pageRoutes(app) {
     const t = crabType(req.params.code);
     if (!t) return res.redirect(`/xem/${encodeURIComponent(String(req.params.code || '').slice(0, 60))}`);
     res.setHeader('Cache-Control', 'no-store');
-    res.type('html').send(crabTypePage(t, getSettings()));
+    res.type('html').send(crabTypePage(t, getSettings(), chonTieng(req.query.lang)));
   });
   // In mã cố định theo loại cua: ?codes=A,B&n=số tem mỗi loại
   app.get('/in/loai', async (req, res, next) => {
@@ -498,11 +559,12 @@ export function pageRoutes(app) {
     } catch (e) { next(e); }
   });
   app.get('/xem/:code', (req, res) => {
-    if (crabType(req.params.code)) return res.redirect(`/sp/${encodeURIComponent(String(req.params.code).toUpperCase())}`);
+    const lang = chonTieng(req.query.lang);
+    if (crabType(req.params.code)) return res.redirect(`/sp/${encodeURIComponent(String(req.params.code).toUpperCase())}${lang === 'vi' ? '' : '?lang=' + lang}`);
     const v = publicView(String(req.params.code || '').slice(0, 60));
-    if (!v.found) v.settings = getSettings();
+    v.settings = getSettings();
     res.setHeader('Cache-Control', 'no-store');
-    res.status(v.found ? 200 : 404).type('html').send(publicPage(v));
+    res.status(v.found ? 200 : 404).type('html').send(publicPage(v, lang));
   });
   app.get('/cong-khai/anh-san-pham', (req, res) => {
     const S = getSettings();
@@ -528,7 +590,8 @@ export function pageRoutes(app) {
       const form = req.path.split('/').pop();
       const deny = (t) => res.status(403).type('html').send(`<p style="font:18px system-ui;padding:20px">${t}</p>`);
       if (!req.user || req.user.kind === 'farmer' || req.user.kind === 'helper') return deny('Cần vào app bằng tài khoản công ty hoặc đường dẫn của khâu.');
-      if (form !== 'giao-nhan' && req.user.kind !== 'admin') return deny('Biểu mẫu này chỉ tài khoản công ty in được.');
+      if (form !== 'giao-nhan' && req.user.kind !== 'admin' && req.user.kind !== 'coso') return deny('Biểu mẫu này chỉ tài khoản công ty in được.');
+      if (form === 'giao-nhan' && req.user.kind === 'coso') return deny('Biên bản giao nhận do công ty hoặc khâu giao hàng in.');
       const q = { lot: s(req.query.lot, 64), codes: s(req.query.codes, 12000), ev: s(req.query.ev, 80) };
       const html = form === 'giao-nhan' ? await giaoNhanPage(q, req.user) : form === 'bang-ke' ? await bangKePage(q) : await phieuLoPage(q);
       if (!html) return res.status(404).type('html').send('<p style="font:18px system-ui;padding:20px">Không thấy lô hàng để in.</p>');
@@ -540,7 +603,8 @@ export function pageRoutes(app) {
   // Trang in tem: ?codes=A,B · ?batch=tên đợt · ?lot=id (lô và các thùng con) · ?phieu=id
   app.get('/in/tem', async (req, res, next) => {
     try {
-      if (!req.user || !(req.user.kind === 'admin' || canDo(req.user, 'canBox'))) return res.status(403).type('html').send('<p style="font:18px system-ui;padding:20px">Cần đăng nhập tài khoản công ty hoặc khâu đóng gói.</p>');
+      const traiGiong = req.user?.kind === 'worker' && req.user.role === 'giong';
+      if (!req.user || !(req.user.kind === 'admin' || canDo(req.user, 'canBox') || traiGiong)) return res.status(403).type('html').send('<p style="font:18px system-ui;padding:20px">Cần đăng nhập tài khoản công ty hoặc khâu đóng gói.</p>');
       let tags = [];
       const q = {};
       if (req.query.codes) { q.codes = String(req.query.codes); const cs = q.codes.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean).slice(0, 2000); tags = cs.map((c) => one('SELECT * FROM tags WHERE code=?', c) || { code: c, lot_id: one('SELECT id FROM lots WHERE code=?', c)?.id || null }); }
@@ -548,7 +612,8 @@ export function pageRoutes(app) {
       else if (req.query.lot) {
         q.lot = String(req.query.lot);
         const l = one('SELECT * FROM lots WHERE id=?', q.lot);
-        if (l) {
+        // Trại giống chỉ in tem lô giống do mình ghi.
+        if (l && (!traiGiong || (l.kind === 'giong' && l.created_by === req.user.id))) {
           const kids = all("SELECT l.* FROM lots l JOIN lot_links k ON k.child=l.id WHERE k.parent=? AND l.kind='thung' ORDER BY l.code", l.id);
           const list = kids.length ? kids : [l];
           tags = list.map((x) => one('SELECT * FROM tags WHERE lot_id=? ORDER BY created_at LIMIT 1', x.id) || { code: x.code, lot_id: x.id, _new: true });
@@ -559,11 +624,15 @@ export function pageRoutes(app) {
         q.phieu = String(req.query.phieu);
         tags = all("SELECT t.* FROM tags t JOIN lots l ON l.id=t.lot_id WHERE l.phieu_id=? AND l.kind='thung' ORDER BY t.code", q.phieu);
       }
+      if (traiGiong && !req.query.lot) tags = [];
       if (!tags.length) return res.status(404).type('html').send('<p style="font:18px system-ui;padding:20px">Không có tem nào để in.</p>');
       const S = getSettings();
       const labels = tags.map((t) => {
         const l = t.lot_id ? lotRow(one('SELECT * FROM lots WHERE id=?', t.lot_id)) : null;
         if (!l) return { code: t.code, kind: 'MÃ TRUY XUẤT', blank: true };
+        if (l.kind === 'giong') { const g = thongTinGiong(l); return { code: t.code, kind: 'MÃ LÔ GIỐNG', giong: g, date: l.createdAt }; }
+        // Tên người mua, nơi đóng gói chỉ in cho người đã tham gia lô.
+        if (!daThamGia(req.user, l.id)) return { code: t.code, kind: l.kind === 'thung' ? 'MÃ THÙNG' : 'MÃ LÔ', kg: l.kg, date: l.createdAt };
         const desc = descendants(l.id), anc = ancestors(l.id);
         const lots = lotsByIds([...anc, ...desc]);
         const x = desc.map((i) => lots[i]).find((z) => z?.kind === 'xuat');

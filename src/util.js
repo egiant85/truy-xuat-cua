@@ -88,3 +88,27 @@ export function xaLabel(x) {
   if (!v) return '';
   return /^(xã|phường|thị trấn|đặc khu)\s/i.test(v) ? v : 'xã ' + v;
 }
+
+// ---------- mã GS1 ----------
+// Kiểm mã GS1 do người dùng nhập: GTIN (sản phẩm) 8, 12, 13 hoặc 14 số; GLN (cơ sở) 13 số.
+// Chữ số cuối là số kiểm tra. Trả về mã đã bỏ dấu cách, dấu gạch. Sai thì báo lỗi.
+// App không tự tạo mã và không gợi ý số cuối: mã phải chép từ giấy do tổ chức GS1 cấp.
+export const gs1SoCuoiDung = (code) => {
+  const d = [...code].map(Number), cuoi = d.pop();
+  const tong = d.reverse().reduce((a, x, i) => a + x * (i % 2 ? 1 : 3), 0);
+  return (10 - (tong % 10)) % 10 === cuoi;
+};
+export function maGs1(v, loai) {
+  const code = String(v ?? '').replace(/[\s.-]/g, '');
+  if (!code) return '';
+  const ten = loai === 'gln' ? 'Mã GS1 của cơ sở (GLN)' : 'Mã GS1 của sản phẩm (GTIN)';
+  if (!/^\d+$/.test(code)) throw new UserError(`${ten} chỉ gồm chữ số.`);
+  const dai = loai === 'gln' ? [13] : [8, 12, 13, 14];
+  if (!dai.includes(code.length)) throw new UserError(`${ten} phải có ${dai.join(', ').replace(/, (\d+)$/, ' hoặc $1')} chữ số, mã vừa nhập có ${code.length}.`);
+  if (/^0+$/.test(code) || !gs1SoCuoiDung(code)) throw new UserError(`${ten} sai số cuối (số kiểm tra). Xem lại mã trên giấy do tổ chức GS1 cấp, app không tự tạo mã.`);
+  return code;
+}
+
+// Số căn cước công dân: 12 chữ số, bắt đầu bằng 0 (mã tỉnh 001 đến 096). App không lưu số này ở bất kỳ ô nào.
+export const coSoCanCuoc = (v) => /(^|\D)0(?:\d{11}|\d\d([ .-])\d{3}\2\d{3}\2\d{3}|\d{3}([ .-])\d{4}\3\d{4})(?!\d)/.test(String(v ?? ''));
+export const LOI_CAN_CUOC = 'Không ghi số căn cước vào app. Chỉ dùng mã hộ, mã trại, mã cơ sở.';

@@ -15,11 +15,11 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL,            -- admin | worker | farmer | helper
+  kind TEXT NOT NULL,            -- admin | worker | farmer | helper | coso (cơ sở đứng tên mã, chỉ xem)
   name TEXT NOT NULL,
-  role TEXT,                     -- khâu: ho, lai, gom, vua, cb, goi, xe, xk, ck, nk, ban
-  login TEXT UNIQUE,             -- chỉ admin
-  pw TEXT,                       -- chỉ admin, băm scrypt
+  role TEXT,                     -- khâu: giong, ho, lai, gom, vua, cb, goi, xe, xk, ck, nk, ban
+  login TEXT UNIQUE,             -- chỉ admin, coso
+  pw TEXT,                       -- chỉ admin, coso, băm scrypt
   token TEXT UNIQUE,             -- đường dẫn riêng
   place_id TEXT,                 -- điểm đăng ký mặc định
   ma_ho TEXT, xa TEXT,           -- hộ nuôi
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS places (
 CREATE TABLE IF NOT EXISTS lots (
   id TEXT PRIMARY KEY,
   code TEXT UNIQUE NOT NULL,     -- mã truy vết sản phẩm, in trên tem
-  kind TEXT,                     -- ho | gom | lo | thung | xuat
+  kind TEXT,                     -- giong | ho | gom | lo | thung | xuat
   product TEXT, sci TEXT, kg REAL, boxes INTEGER,
   ma_ho TEXT, xa TEXT, ao_id TEXT, so_ho INTEGER,
   owner TEXT, packer TEXT, buyer TEXT, origin TEXT, source TEXT,
@@ -54,7 +54,14 @@ CREATE TABLE IF NOT EXISTS lots (
   created_at TEXT, updated_at TEXT, last_role TEXT
 );
 CREATE TABLE IF NOT EXISTS lot_links (
-  parent TEXT NOT NULL, child TEXT NOT NULL, PRIMARY KEY (parent, child)
+  parent TEXT NOT NULL, child TEXT NOT NULL,
+  kg REAL,                       -- số kg lấy từ lô nguồn vào lô con (trống: dữ liệu cũ, tính theo tỉ lệ)
+  lay INTEGER NOT NULL DEFAULT 0, -- 1: chỉ lấy một phần, lô nguồn đã được ghi lại số kg còn
+  PRIMARY KEY (parent, child)
+);
+CREATE TABLE IF NOT EXISTS ho_cong_khai (
+  ma_ho TEXT PRIMARY KEY,        -- hộ nuôi đã trả lời có cho hiện mã hộ trên trang người mua hay không
+  dong_y INTEGER NOT NULL, by_user TEXT, at TEXT
 );
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
@@ -132,6 +139,8 @@ export const DEFAULT_SETTINGS = {
     { code: 'CNY', name: 'Nhân dân tệ', rate: null, date: '' },
   ],
   website: '',            // in trên tem xuất khẩu
+  gtin: '',               // mã GS1 của sản phẩm (GTIN) do tổ chức GS1 cấp; app không tự tạo mã
+  gln: '',                // mã GS1 của công ty, cơ sở (GLN)
   packerCode: '',         // mã số cơ sở đóng gói (nếu đã được cấp), in trên tem
   productEn: 'Live mud crab', // tên tiếng Anh in trên tem xuất khẩu
   crabTypes: [], crabTypeSeq: 0,          // mã cố định theo loại cua: [{ code, name, note }]
@@ -199,6 +208,10 @@ function migrate() {
   if (!cols('payments').includes('payer')) db.exec('ALTER TABLE payments ADD COLUMN payer TEXT');
   // Số lần ghi đã có lúc lô được tạo: để biết lần ghi nào có trước, có sau khi lô được gộp, chia thùng.
   if (!cols('lots').includes('ev_seq')) db.exec('ALTER TABLE lots ADD COLUMN ev_seq INTEGER');
+  if (!cols('lots').includes('so_con')) db.exec('ALTER TABLE lots ADD COLUMN so_con INTEGER'); // lô giống
+  if (!cols('places').includes('gln')) db.exec('ALTER TABLE places ADD COLUMN gln TEXT');
+  if (!cols('lot_links').includes('kg')) db.exec('ALTER TABLE lot_links ADD COLUMN kg REAL');
+  if (!cols('lot_links').includes('lay')) db.exec('ALTER TABLE lot_links ADD COLUMN lay INTEGER NOT NULL DEFAULT 0');
   db.exec('CREATE INDEX IF NOT EXISTS ix_events_grp ON events(grp)');
 }
 
@@ -323,7 +336,7 @@ export function lotRow(r) {
     origin: r.origin, source: r.source, status: r.status, confirmed: !!r.confirmed,
     docs: parseJson(r.docs, []), checks: parseJson(r.checks, []), plan: parseJson(r.plan, []),
     phieuId: r.phieu_id, createdBy: r.created_by, createdRole: r.created_role,
-    createdAt: r.created_at, updatedAt: r.updated_at, lastRole: r.last_role, evSeq: r.ev_seq ?? null,
+    createdAt: r.created_at, updatedAt: r.updated_at, lastRole: r.last_role, evSeq: r.ev_seq ?? null, soCon: r.so_con ?? null,
   };
 }
 export function eventRow(r) {
@@ -340,7 +353,7 @@ export function eventRow(r) {
 }
 export function placeRow(r) {
   if (!r) return null;
-  return { id: r.id, code: r.code, name: r.name, role: r.role, kind: r.kind, lat: r.lat, lng: r.lng, src: r.src, maHo: r.ma_ho, xa: r.xa, address: r.address, certs: parseJson(r.certs, []) };
+  return { id: r.id, code: r.code, name: r.name, role: r.role, kind: r.kind, lat: r.lat, lng: r.lng, src: r.src, maHo: r.ma_ho, xa: r.xa, address: r.address, gln: r.gln || '', certs: parseJson(r.certs, []) };
 }
 export function tagRow(r) {
   if (!r) return null;

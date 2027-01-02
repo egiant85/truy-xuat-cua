@@ -32,7 +32,7 @@ Tệp này để một phiên làm việc mới (chưa thấy cuộc trò chuy�
 
 - Ngày 25/12/2026: bản chạy thử cài được thành app trên máy tính (`ban-thu-claude/giao-dien/may-tinh.js`), trang đã được cập nhật và khai báo thêm quyền app máy tính.
 
-ĐANG DỞ: không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, bản đám mây chờ tài khoản, Giant đã cài được app máy tính. Việc tiếp theo là của Giant: thử các vai, thử "In ngay", báo lại chỗ sai (xem bảng "Việc bị chặn").
+ĐANG DỞ (02/01/2027): bổ sung 9 mục theo Công văn 15269/BNNMT-CĐS. Phần máy chủ xong, có kiểm thử riêng ở `test/cong-van-15269.test.js`; còn màn hình trong `public/`, dữ liệu mẫu, tài liệu. Trước đó không có việc mã nào dở. Mã nguồn chạy được, kiểm thử đạt, bản đám mây chờ tài khoản, Giant đã cài được app máy tính. Việc tiếp theo là của Giant: thử các vai, thử "In ngay", báo lại chỗ sai (xem bảng "Việc bị chặn").
 
 CHƯA LÀM (chờ Giant, xem mục "Việc bị chặn"):
 

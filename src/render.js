@@ -1,76 +1,92 @@
 // Trang dựng sẵn trên máy chủ: trang công khai khi quét tem, trang in tem.
 import QRCode from 'qrcode';
-import { esc, fmtNum, showT, xaLabel } from './util.js';
+import { esc, fmtNum, xaLabel } from './util.js';
+import { TIENG, bo } from './ngon-ngu.js';
 import { config } from './config.js';
 
-// Số thập phân trong dữ liệu ghi (10.2) hiện theo kiểu Việt Nam (10,2). Mã số nguyên giữ nguyên.
-const val = (v) => (/^\d+\.\d+$/.test(String(v)) ? fmtNum(Number(v)) : v);
-
-const page = (title, body, { css = '/static/pub.css', script = '', noindex = true } = {}) => `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8">
+const page = (title, body, { css = '/static/pub.css', lang = 'vi' } = {}) => `<!DOCTYPE html>
+<html lang="${TIENG[lang].html}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-${noindex ? '<meta name="robots" content="noindex">' : ''}
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f4c45">
 <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${css}">
-</head><body>${body}${script ? `<script src="${script}" defer></script>` : ''}</body></html>`;
+</head><body>${body}</body></html>`;
+
+// Thanh đầu trang người mua: tên công ty và nút chọn tiếng.
+const dauTrang = (ten, b, duong) => `<div class="pbar"><b>${esc(ten || b.t('Truy xuất nguồn gốc'))}</b><nav class="tieng">${Object.entries(TIENG).map(([k, x]) => `<a href="${duong}${k === 'vi' ? '' : '?lang=' + k}" hreflang="${x.html}"${k === b.lang ? ' class="on" aria-current="true"' : ''}>${esc(x.nut)}</a>`).join('')}</nav></div>`;
+// Hai câu bắt buộc: mã QR không phải chứng nhận chất lượng; bản dịch chưa có người duyệt.
+const luuY = (b) => `${b.dich ? `<p class="note priv dich">${esc(b.t('Bản dịch chưa có người duyệt. Khi khác nhau thì theo bản tiếng Việt.'))}</p>` : ''}`;
+const khongPhaiCN = (b) => `<p class="note priv">${esc(b.t('Mã QR chỉ để xem nguồn gốc và hành trình lô hàng, không phải chứng nhận chất lượng sản phẩm.'))}</p>`;
 
 export const qrSvg = (text, opts = {}) => QRCode.toString(text, { type: 'svg', margin: opts.margin ?? 1, errorCorrectionLevel: opts.ecl || 'M', color: { dark: '#000000', light: '#ffffff' } });
 export const qrUrl = (code) => `${config.baseUrl}/q/${encodeURIComponent(code)}`;
 
-export function publicPage(v) {
+export function publicPage(v, lang = 'vi') {
   const S = v.settings || {};
-  const bar = `<div class="pbar"><b>${esc(v.owner || S.company || 'Truy xuất nguồn gốc')}</b></div>`;
+  const b = bo(lang), { t, so, ngay, giaTri } = b;
+  const duong = `/xem/${encodeURIComponent(v.code)}`;
+  const nutGhi = `<a class="btn" href="/app/ghi/${encodeURIComponent(v.code)}">${esc(t('Ghi nhận khâu của tôi'))}</a>`;
+  const bar = dauTrang(v.owner || S.company, b, duong);
   if (!v.found) {
-    return page('Chưa có thông tin', `${bar}<main class="pw"><div class="phero"><h1>${v.blank ? 'Tem chưa gán vào hàng' : 'Không tìm thấy mã'}</h1>
-      <p class="big">Mã <b>${esc(v.code)}</b></p>
-      <p>${v.blank ? 'Tem này còn trống. Người đóng thùng quét tem để gán vào lô hàng.' : 'Mã chưa có trong hệ thống. Kiểm tra lại mã in dưới QR, hoặc liên hệ đơn vị bán hàng.'}</p>
-      <p><a class="btn" href="/app/ghi/${encodeURIComponent(v.code)}">Ghi nhận khâu của tôi</a></p></div></main>`);
+    return page(t('Chưa có thông tin'), `${bar}<main class="pw">${luuY(b)}<div class="phero"><h1>${esc(t(v.blank ? 'Tem chưa gán vào hàng' : 'Không tìm thấy mã'))}</h1>
+      <p class="big">${esc(t('Mã'))} <b>${esc(v.code)}</b></p>
+      <p>${esc(t(v.blank ? 'Tem này còn trống. Người đóng thùng quét tem để gán vào lô hàng.' : 'Mã chưa có trong hệ thống. Kiểm tra lại mã in dưới QR, hoặc liên hệ đơn vị bán hàng.'))}</p>
+      <p>${nutGhi}</p></div></main>`, { lang });
   }
-  const fact = (k, val) => (val ? `<div><span>${esc(k)}</span><strong>${esc(val)}</strong></div>` : '');
-  const vung = v.xas.length ? `${v.xas.map(xaLabel).join(', ')}${v.origin ? ' · ' + v.origin : ''}` : v.origin;
+  const fact = (k, x) => (x ? `<div><span>${esc(t(k))}</span><strong>${esc(x)}</strong></div>` : '');
+  const xa = (x) => { const ten = xaLabel(x); return ten.startsWith('xã ') ? t('xã {ten}', { ten: ten.slice(3) }) : ten; };
+  const cho = (p) => { const m = String(p).match(/^Ao hộ (.+)$/); return m ? t('Ao hộ {ma}', { ma: m[1] }) : t(p); };
+  const oInfo = (i) => `${esc(t(i.label))}: ${esc(i.values.map(giaTri).join('; '))}`;
+  const sp = lang !== 'vi' && t(v.product) === v.product && S.productEn ? S.productEn : t(v.product);
+  const goc = t(v.origin || '');
+  const vung = v.xas.length ? `${v.xas.map(xa).join(', ')}${goc ? ' · ' + goc : ''}` : goc;
   const tl = v.groups.map((g) => `<li>
-      <h3>${esc(g.types.join(', '))}</h3>
-      <div class="note">${esc(g.name)} · ${showT(g.from, g.dateOnly)}${g.to && g.to.slice(0, 10) !== String(g.from).slice(0, 10) ? ' đến ' + showT(g.to, true) : ''}</div>
-      ${g.places.map((p) => `<p class="pl">${esc(p)}</p>`).join('')}
-      ${g.info.length ? `<p class="note">${g.info.map((i) => `${esc(i.label)}: ${esc(val(i.value))}`).join(' · ')}</p>` : ''}
-      ${g.households?.length ? `<p class="hh-t">Nguyên liệu dùng: ${g.households.length} lô từ hộ nuôi</p>${g.households.slice(0, 30).map((h) => `<div class="hh">Hộ ${esc(h.maHo)}${h.xa ? ' · ' + esc(xaLabel(h.xa)) : ''} · ${fmtNum(h.kg)} kg</div>`).join('')}${g.households.length > 30 ? `<p class="note">và ${g.households.length - 30} lô khác</p>` : ''}` : ''}
-      ${g.soHo ? `<p class="hh-t">Gom từ ${fmtNum(g.soHo, 0)} hộ theo sổ thu mua</p>` : ''}
-      ${g.mapLink && !['ho', 'lai'].includes(g.id) ? `<a class="lnk" href="https://www.google.com/maps?q=${g.mapLink.lat},${g.mapLink.lng}" target="_blank" rel="noopener">Xem vị trí trên bản đồ</a>` : ''}
-    </li>`).join('') + v.plan.map((p) => `<li class="plan"><h3>${esc(p.name)}</h3><div class="note">Chờ ghi nhận</div></li>`).join('');
-  const diary = v.diary.length ? `<section><h2>Nhật ký ao nuôi</h2><ul class="dl">${v.diary.map((d) => `<li><b>${esc(d.type)}</b> · hộ ${esc(d.maHo)} · ${showT(d.at, true)}${d.info.length ? `<br><span class="note">${d.info.map((i) => `${esc(i.label)}: ${esc(val(i.value))}`).join(' · ')}</span>` : ''}</li>`).join('')}</ul></section>` : '';
-  const body = `${bar}<main class="pw">
+      <h3>${esc(g.types.map((x) => t(x)).join(', '))}</h3>
+      <div class="note">${esc(t(g.name))} · ${ngay(g.from, g.dateOnly)}${g.to && g.to.slice(0, 10) !== String(g.from).slice(0, 10) ? ` ${esc(t('đến'))} ` + ngay(g.to, true) : ''}</div>
+      ${g.places.map((p) => `<p class="pl">${esc(cho(p))}</p>`).join('')}
+      ${g.info.length ? `<p class="note">${g.info.map(oInfo).join(' · ')}</p>` : ''}
+      ${g.households?.length ? `<p class="hh-t">${esc(t('Nguyên liệu dùng: {n} lô từ hộ nuôi', { n: g.households.length }))}</p>${g.households.slice(0, 30).map((h) => `<div class="hh">${esc(h.an ? t('Hộ không công khai mã') : t('Hộ {ma}', { ma: h.maHo }))}${h.xa ? ' · ' + esc(xa(h.xa)) : ''} · ${so(h.kg)} kg</div>`).join('')}${g.households.length > 30 ? `<p class="note">${esc(t('và {n} lô khác', { n: g.households.length - 30 }))}</p>` : ''}${g.uoc ? `<p class="note">${esc(t('Số kg theo hộ tính theo tỉ lệ trong lô đã chia thùng.'))}</p>` : ''}` : ''}
+      ${g.soHo ? `<p class="hh-t">${esc(t('Gom từ {n} hộ theo sổ thu mua', { n: so(g.soHo, 0) }))}</p>` : ''}
+      ${g.mapLink && !['ho', 'lai'].includes(g.id) ? `<a class="lnk" href="https://www.google.com/maps?q=${g.mapLink.lat},${g.mapLink.lng}" target="_blank" rel="noopener">${esc(t('Xem vị trí trên bản đồ'))}</a>` : ''}
+    </li>`).join('') + v.plan.map((p) => `<li class="plan"><h3>${esc(t(p.name))}</h3><div class="note">${esc(t('Chờ ghi nhận'))}</div></li>`).join('');
+  const diary = v.diary.length ? `<section><h2>${esc(t('Nhật ký ao nuôi'))}</h2><ul class="dl">${v.diary.map((d) => `<li><b>${esc(t(d.type))}</b> · ${esc(d.maHo ? t('hộ {ma}', { ma: d.maHo }) : t('Hộ không công khai mã'))} · ${ngay(d.at, true)}${d.info.length ? `<br><span class="note">${d.info.map(oInfo).join(' · ')}</span>` : ''}</li>`).join('')}</ul></section>` : '';
+  const body = `${bar}<main class="pw">${luuY(b)}
   <div class="phero">
-    <span class="chip">Thủy sản</span>
-    <h1>${esc(v.product)}</h1>
+    <span class="chip">${esc(t('Thủy sản'))}</span>
+    <h1>${esc(sp)}</h1>
     ${v.sci ? `<p class="sci">${esc(v.sci)}</p>` : ''}
-    ${v.productPhoto ? `<img class="pimg" src="/cong-khai/anh-san-pham" alt="Ảnh sản phẩm ${esc(v.product)}">` : ''}
+    ${v.productPhoto ? `<img class="pimg" src="/cong-khai/anh-san-pham" alt="${esc(t('Ảnh sản phẩm'))} ${esc(sp)}">` : ''}
     ${v.verified
-      ? `<div class="okcard"><div class="ic" aria-hidden="true">✓</div><div><b>Nguồn gốc rõ ràng</b>${esc(v.owner)}${v.docs.length ? `<br><span class="note">${v.docs.length} chứng từ đi kèm</span>` : ''}</div></div>`
-      : `<div class="okcard wait"><div class="ic" aria-hidden="true">…</div><div><b>Đang cập nhật hành trình</b>${esc(v.owner || '')}</div></div>`}
-    ${v.status === 'huy' ? '<p class="warn">Lô này đã bị hủy trong hệ thống.</p>' : ''}
+      ? `<div class="okcard"><div class="ic" aria-hidden="true">✓</div><div><b>${esc(t('Nguồn gốc rõ ràng'))}</b>${esc(v.owner)}${v.docs.length ? `<br><span class="note">${esc(t('{n} chứng từ đi kèm', { n: v.docs.length }))}</span>` : ''}</div></div>`
+      : `<div class="okcard wait"><div class="ic" aria-hidden="true">…</div><div><b>${esc(t('Đang cập nhật hành trình'))}</b>${esc(v.owner || '')}</div></div>`}
+    ${v.status === 'huy' ? `<p class="warn">${esc(t('Lô này đã bị hủy trong hệ thống.'))}</p>` : ''}
   </div>
   <div class="pf">
-    ${fact(v.isBox ? 'Mã thùng' : 'Mã lô', v.code)}
-    ${fact('Khối lượng', v.kg != null ? fmtNum(v.kg) + ' kg' + (v.boxes ? ' · ' + fmtNum(v.boxes, 0) + ' thùng' : '') : '')}
-    ${fact('Ngày ghi gần nhất', v.lastAt ? showT(v.lastAt, true) : '')}
+    ${fact(v.isBox ? 'Mã thùng' : v.kind === 'giong' ? 'Mã lô giống' : 'Mã lô', v.code)}
+    ${fact('Khối lượng', v.kg != null ? so(v.kg) + ' kg' + (v.boxes ? ' · ' + t('{n} thùng', { n: so(v.boxes, 0) }) : '') : '')}
+    ${fact('Số con', v.soCon ? t('{n} con', { n: so(v.soCon, 0) }) : '')}
+    ${fact('Ngày ghi gần nhất', v.lastAt ? ngay(v.lastAt, true) : '')}
     ${fact('Vùng nuôi', vung)}
-    ${fact('Số hộ nuôi', v.soHo ? fmtNum(v.soHo, 0) + ' hộ' : '')}
+    ${fact('Số hộ nuôi', v.soHo ? t('{n} hộ', { n: so(v.soHo, 0) }) : '')}
     ${fact('Đại lý đóng thùng', v.packer)}
     ${fact('Khách mua', v.buyer)}
     ${fact('Lô xuất', v.xuat)}
+    ${fact('Mã GS1 sản phẩm (GTIN)', v.gtin)}
+    ${fact('Mã GS1 cơ sở (GLN)', v.gln)}
   </div>
-  <section><h2>Hành trình</h2>${tl ? `<ul class="ptl">${tl}</ul>` : '<p>Chưa có lần ghi nào được xác nhận.</p>'}</section>
+  ${khongPhaiCN(b)}
+  <section><h2>${esc(t('Hành trình'))}</h2>${tl ? `<ul class="ptl">${tl}</ul>` : `<p>${esc(t('Chưa có lần ghi nào được xác nhận.'))}</p>`}</section>
   ${diary}
-  <section><h2>Chứng từ</h2>${v.docs.length ? `<ul class="dl">${v.docs.map((d) => `<li>${esc(d.ten)}</li>`).join('')}</ul>` : '<p>Chưa có chứng từ.</p>'}</section>
-  ${v.certs?.length ? `<section><h2>Giấy chứng nhận của cơ sở</h2><ul class="dl">${v.certs.map((c) => `<li><b>${esc(c.ten)}</b>${c.so ? ' · số ' + esc(c.so) : ''}<br><span class="note">${esc(c.coSo)}${c.noiCap ? ' · cấp bởi ' + esc(c.noiCap) : ''}${c.hetHan ? ' · hết hạn ' + esc(c.hetHan.split('-').reverse().join('/')) : ''}</span></li>`).join('')}</ul></section>` : ''}
-  <section><h2>Cơ sở chịu trách nhiệm</h2><p><b>${esc(v.owner || 'Chưa khai báo')}</b>${v.address ? '<br>' + esc(v.address) : ''}${v.hotline ? `<br>Liên hệ: <a href="tel:${esc(v.hotline.replace(/[^\d+]/g, ''))}">${esc(v.hotline)}</a>` : ''}</p></section>
-  <p class="note priv">Trang này chỉ hiện mã hộ, xã và số kg. Không hiện họ tên, giấy tờ cá nhân hay giá mua của hộ nuôi. Phần hộ, lái tự gửi chỉ hiện sau khi công ty xác nhận.</p>
-  <p class="acts"><a class="btn" href="/app/ghi/${encodeURIComponent(v.code)}">Ghi nhận khâu của tôi</a></p>
-  <p class="note foot">Mã truy vết ${esc(v.code)}</p>
+  <section><h2>${esc(t('Chứng từ'))}</h2>${v.docs.length ? `<ul class="dl">${v.docs.map((d) => `<li>${esc(d.ten)}</li>`).join('')}</ul>` : `<p>${esc(t('Chưa có chứng từ.'))}</p>`}</section>
+  ${v.certs?.length ? `<section><h2>${esc(t('Giấy chứng nhận của cơ sở'))}</h2><ul class="dl">${v.certs.map((c) => `<li><b>${esc(c.ten)}</b>${c.so ? ` · ${esc(t('số'))} ` + esc(c.so) : ''}<br><span class="note">${esc(cho(c.coSo))}${c.noiCap ? ` · ${esc(t('cấp bởi'))} ` + esc(c.noiCap) : ''}${c.hetHan ? ` · ${esc(t('hết hạn'))} ` + esc(ngay(c.hetHan)) : ''}</span></li>`).join('')}</ul></section>` : ''}
+  <section><h2>${esc(t('Cơ sở chịu trách nhiệm'))}</h2><p><b>${esc(v.owner || t('Chưa khai báo'))}</b>${v.address ? '<br>' + esc(v.address) : ''}${v.hotline ? `<br>${esc(t('Liên hệ'))}: <a href="tel:${esc(v.hotline.replace(/[^\d+]/g, ''))}">${esc(v.hotline)}</a>` : ''}</p></section>
+  <p class="note priv">${esc(t('Trang này chỉ hiện mã hộ, xã và số kg. Không hiện họ tên, giấy tờ cá nhân hay giá mua của hộ nuôi. Phần hộ, lái tự gửi chỉ hiện sau khi công ty xác nhận.'))}</p>
+  <p class="acts">${nutGhi}</p>
+  <p class="note foot">${esc(t('Mã truy vết {ma}', { ma: v.code }))}</p>
 </main>`;
-  return page(`${v.product} · ${v.code}`, body);
+  return page(`${sp} · ${v.code}`, body, { lang });
 }
 
 // Trang in tem. In thẳng (máy tính, điện thoại có máy in) hoặc lưu ảnh tem để in bằng
@@ -82,6 +98,9 @@ function labelLines(a, mau, S, h) {
   const L = (t, s, o = {}) => (t ? { t: String(t), s, ...o } : null);
   if (a.loai) {
     return [L(S.company, 6.5, { b: 1 }), L(String(a.typeName).toUpperCase(), 11, { b: 1 }), L(S.productEn, 6, { i: 1, opt: 1 }), L(a.code, 6.5), L('Quét xem nguồn gốc', 5.5, { opt: 1 })];
+  }
+  if (a.giong) {
+    return [L('TRẠI GIỐNG ' + a.giong.maTrai, 10, { b: 1 }), L(a.kind, 7.5), L(a.code, 15, { b: 1, code: 1 }), L('HỘ NUÔI QUÉT MÃ KHI THẢ GIỐNG', 7.5), L(`Lứa: ${a.giong.maLua}`, 8.5), L(`Ngày xuất: ${dmy(a.giong.ngayXuat)}`, 8.5), L(`Số con: ${fmtNum(a.giong.soCon, 0)}`, 8.5)].filter(Boolean);
   }
   if (mau === 'xk') {
     const blank = '________';
@@ -157,18 +176,22 @@ export async function labelsPage(labels, { size = '100x100', mau = 'co-ban', S =
 const round1 = (x) => Math.round(x * 10) / 10;
 
 // Trang công khai của mã cố định theo loại cua (buộc vào từng con, không phải mã riêng từng con).
-export function crabTypePage(t, S) {
-  const body = `<div class="pbar"><b>${esc(S.company || 'Truy xuất nguồn gốc')}</b></div><main class="pw">
-  <div class="phero"><span class="chip">Mã theo loại cua</span><h1>${esc(t.name)}</h1>
-    <p class="sci">${esc(S.product || '')}${S.sci ? ' · ' + esc(S.sci) : ''}</p>
-    ${S.productPhoto ? `<img class="pimg" src="/cong-khai/anh-san-pham" alt="Ảnh sản phẩm">` : ''}
-    ${t.note ? `<p>${esc(t.note)}</p>` : ''}</div>
+export function crabTypePage(loai, S, lang = 'vi') {
+  const b = bo(lang), { t } = b;
+  const sp = lang !== 'vi' && t(S.product || '') === S.product && S.productEn ? S.productEn : t(S.product || '');
+  const body = `${dauTrang(S.company, b, `/sp/${encodeURIComponent(loai.code)}`)}<main class="pw">${luuY(b)}
+  <div class="phero"><span class="chip">${esc(t('Mã theo loại cua'))}</span><h1>${esc(t(loai.name))}</h1>
+    <p class="sci">${esc(sp)}${S.sci ? ' · ' + esc(S.sci) : ''}</p>
+    ${S.productPhoto ? `<img class="pimg" src="/cong-khai/anh-san-pham" alt="${esc(t('Ảnh sản phẩm'))}">` : ''}
+    ${loai.note ? `<p>${esc(loai.note)}</p>` : ''}</div>
   <div class="pf">
-    <div><span>Mã loại</span><strong>${esc(t.code)}</strong></div>
-    <div><span>Vùng nuôi</span><strong>${esc(S.origin || '')}</strong></div>
+    <div><span>${esc(t('Mã loại'))}</span><strong>${esc(loai.code)}</strong></div>
+    <div><span>${esc(t('Vùng nuôi'))}</span><strong>${esc(t(S.origin || ''))}</strong></div>
+    ${loai.gtin || S.gtin ? `<div><span>${esc(t('Mã GS1 sản phẩm (GTIN)'))}</span><strong>${esc(loai.gtin || S.gtin)}</strong></div>` : ''}
   </div>
-  <section><h2>Xem hành trình lô hàng</h2><p>Đây là mã chung của loại cua, giống nhau trên mọi con cùng loại. Để biết cua từ hộ nào, qua những khâu nào, quét tem QR dán trên thùng.</p></section>
-  <section><h2>Cơ sở chịu trách nhiệm</h2><p><b>${esc(S.company || 'Chưa khai báo')}</b>${S.address ? '<br>' + esc(S.address) : ''}${S.hotline ? `<br>Liên hệ: <a href="tel:${esc(String(S.hotline).replace(/[^\d+]/g, ''))}">${esc(S.hotline)}</a>` : ''}${S.website ? `<br>${esc(S.website)}` : ''}</p></section>
-  <p class="note foot">Mã ${esc(t.code)}</p></main>`;
-  return page(`${t.name} · ${S.company || ''}`, body);
+  ${khongPhaiCN(b)}
+  <section><h2>${esc(t('Xem hành trình lô hàng'))}</h2><p>${esc(t('Đây là mã chung của loại cua, giống nhau trên mọi con cùng loại. Để biết cua từ hộ nào, qua những khâu nào, quét tem QR dán trên thùng.'))}</p></section>
+  <section><h2>${esc(t('Cơ sở chịu trách nhiệm'))}</h2><p><b>${esc(S.company || t('Chưa khai báo'))}</b>${S.address ? '<br>' + esc(S.address) : ''}${S.hotline ? `<br>${esc(t('Liên hệ'))}: <a href="tel:${esc(String(S.hotline).replace(/[^\d+]/g, ''))}">${esc(S.hotline)}</a>` : ''}${S.website ? `<br>${esc(S.website)}` : ''}</p></section>
+  <p class="note foot">${esc(t('Mã'))} ${esc(loai.code)}</p></main>`;
+  return page(`${t(loai.name)} · ${S.company || ''}`, body, { lang });
 }

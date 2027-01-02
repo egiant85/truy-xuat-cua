@@ -5,6 +5,11 @@ body{margin:0;background:#fff;color:var(--ink);font:17px/1.55 "Be Vietnam Pro",s
 h1,h2,h3{line-height:1.15;margin:0}
 a{color:var(--sea)}
 .pbar{background:var(--deep);color:#fff;padding:12px max(16px,4vw);font-size:16px}
+.pbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.tieng{display:flex;flex-wrap:wrap;gap:6px}
+.tieng a{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid rgba(255,255,255,.55);border-radius:18px;color:#fff;text-decoration:none;font-size:14px}
+.tieng a.on{background:#fff;color:var(--deep);font-weight:700}
+.dich{margin:0 0 12px}
 .pw{max-width:720px;margin:0 auto;padding:18px max(16px,4vw) 48px}
 .phero{padding:6px 0 18px}
 .phero h1{font-size:clamp(28px,7vw,40px);font-weight:800;margin:8px 0 2px}

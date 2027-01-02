@@ -1,0 +1,58 @@
+// Bản dịch tiếng Trung cho trang người mua, làm theo yêu cầu riêng của chủ dự án.
+// Đây là tệp DUY NHẤT trong kho mã có chữ Trung Quốc; chỉ hiện khi người xem chọn tiếng Trung.
+// CHƯA có người duyệt: trang luôn ghi rõ điều này. Khóa là chữ tiếng Việt gốc trong app.
+export default {
+  // khung trang
+  'Truy xuất nguồn gốc': '产品溯源',
+  'Bản dịch chưa có người duyệt. Khi khác nhau thì theo bản tiếng Việt.': '本译文尚未经人工审核。如有差异,以越南文版本为准。',
+  'Mã QR chỉ để xem nguồn gốc và hành trình lô hàng, không phải chứng nhận chất lượng sản phẩm.': '二维码仅用于查看产品来源和流通过程,不是产品质量证明。',
+  'Chưa có thông tin': '暂无信息', 'Tem chưa gán vào hàng': '标签尚未绑定货物', 'Không tìm thấy mã': '未找到该编码', 'Mã': '编码',
+  'Tem này còn trống. Người đóng thùng quét tem để gán vào lô hàng.': '此标签尚为空白,由装箱人员扫码后绑定批次。',
+  'Mã chưa có trong hệ thống. Kiểm tra lại mã in dưới QR, hoặc liên hệ đơn vị bán hàng.': '系统中没有该编码。请核对二维码下方的编码,或联系销售方。',
+  'Ghi nhận khâu của tôi': '登记本环节(工作人员)',
+  'Thủy sản': '水产品', 'Ảnh sản phẩm': '产品照片', 'Nguồn gốc rõ ràng': '来源已登记', '{n} chứng từ đi kèm': '随附单证 {n} 份', 'Đang cập nhật hành trình': '流程信息更新中',
+  'Lô này đã bị hủy trong hệ thống.': '该批次已在系统中作废。',
+  'Mã thùng': '箱号', 'Mã lô': '批次号', 'Mã lô giống': '蟹苗批次号', 'Khối lượng': '重量', '{n} thùng': '{n} 箱', 'Số con': '数量', '{n} con': '{n} 只', 'Ngày ghi gần nhất': '最近登记日期',
+  'Vùng nuôi': '养殖区域', 'Số hộ nuôi': '养殖户数量', '{n} hộ': '{n} 户', 'Đại lý đóng thùng': '装箱单位', 'Khách mua': '买方', 'Lô xuất': '出口批次',
+  'Mã GS1 sản phẩm (GTIN)': 'GS1 产品编码 (GTIN)', 'Mã GS1 cơ sở (GLN)': 'GS1 位置编码 (GLN)',
+  'Hành trình': '流通过程', 'Chưa có lần ghi nào được xác nhận.': '暂无已确认的记录。', 'đến': '至', 'Chờ ghi nhận': '待登记',
+  'Nguyên liệu dùng: {n} lô từ hộ nuôi': '所用原料:来自养殖户的 {n} 个批次', 'Hộ {ma}': '养殖户 {ma}', 'Hộ không công khai mã': '养殖户编码不公开', 'và {n} lô khác': '另有 {n} 个批次',
+  'Số kg theo hộ tính theo tỉ lệ trong lô đã chia thùng.': '各养殖户的重量按分箱前批次中的比例计算。',
+  'Gom từ {n} hộ theo sổ thu mua': '按收购台账,收自 {n} 户', 'Xem vị trí trên bản đồ': '在地图上查看位置', 'Thu mua tại hộ': '在养殖户处收购',
+  'Nhật ký ao nuôi': '养殖塘日志', 'hộ {ma}': '养殖户 {ma}', 'Chứng từ': '单证', 'Chưa có chứng từ.': '暂无单证。', 'Giấy chứng nhận của cơ sở': '单位证书',
+  'số': '编号', 'cấp bởi': '发证机关', 'hết hạn': '有效期至', 'Cơ sở chịu trách nhiệm': '责任单位', 'Chưa khai báo': '未申报', 'Liên hệ': '联系电话',
+  'Trang này chỉ hiện mã hộ, xã và số kg. Không hiện họ tên, giấy tờ cá nhân hay giá mua của hộ nuôi. Phần hộ, lái tự gửi chỉ hiện sau khi công ty xác nhận.': '本页仅显示养殖户编码、所在乡和重量,不显示养殖户的姓名、身份证件或收购价格。养殖户和收购商自行提交的内容须经公司确认后才显示。',
+  'Mã truy vết {ma}': '溯源码 {ma}', 'Ao hộ {ma}': '养殖户 {ma} 的养殖塘', 'Ao nuôi': '养殖塘', 'xã {ten}': '{ten} 乡',
+  'Mã theo loại cua': '蟹类品种码', 'Mã loại': '品种编码', 'Xem hành trình lô hàng': '查看批次流通过程',
+  'Đây là mã chung của loại cua, giống nhau trên mọi con cùng loại. Để biết cua từ hộ nào, qua những khâu nào, quét tem QR dán trên thùng.': '这是该蟹类的通用编码,同类每只蟹相同。如需了解来自哪个养殖户、经过哪些环节,请扫描箱上的二维码标签。',
+  // sản phẩm, nơi chốn
+  'Cua bùn sống': '活青蟹', 'Cua giống': '蟹苗', 'Cà Mau, Việt Nam': '越南金瓯', 'Việt Nam': '越南',
+  // khâu và việc
+  'Trại giống': '育苗场', 'Xuất giống': '蟹苗出场', 'Hộ nuôi': '养殖户', 'Thu hoạch': '捕捞', 'Cho ăn': '投喂', 'Thả giống': '放苗', 'Dùng thuốc, chế phẩm': '使用药物或制剂', 'Nhật ký nuôi': '养殖日志',
+  'Thương lái': '收购商', 'Mua tại ao': '塘边收购', 'Giao cho điểm gom': '交付收购点', 'Thu gom': '集货', 'Nhận gom': '收货集中', 'Giao cho vựa': '交付货栈',
+  'Đại lý, vựa': '代理商、货栈', 'Nhập vựa': '入栈', 'Phân loại, buộc dây': '分级、捆扎', 'Giữ cua tại vựa': '货栈暂养', 'Giao cho công ty': '交付公司',
+  'Sơ chế, chế biến': '初加工、加工', 'Sơ chế': '初加工', 'Chế biến': '加工', 'Bảo quản': '贮存', 'Đóng gói': '包装', 'Đóng thùng': '装箱', 'Dán nhãn': '贴标', 'Kiểm tra chất lượng': '质量检查', 'Kiểm dịch, chứng thư': '检疫、证书',
+  'Vận chuyển': '运输', 'Lấy hàng': '提货', 'Dừng giữa đường': '途中停靠', 'Đến nơi, giao hàng': '到达交货', 'Vận chuyển hàng không': '航空运输', 'Gửi hàng tại sân bay': '机场发货', 'Nhận hàng tại sân bay': '机场收货',
+  'Xưởng tập kết, công ty': '公司集货仓', 'Nhận hàng, kiểm hàng': '收货、验货', 'Gắn giấy kiểm dịch': '附检疫证书', 'Lập chứng từ': '制单', 'Giao khách trong nước': '国内交货', 'Xuất khẩu': '出口',
+  'Cửa khẩu, kênh vận chuyển': '口岸、运输渠道', 'Nhận tại cửa khẩu': '口岸收货', 'Thông quan xuất': '出口清关', 'Qua biên': '过境', 'Nhà nhập khẩu': '进口商', 'Nhận hàng': '收货', 'Bán hàng, phân phối': '销售、分销', 'Nhập kho': '入库', 'Bán cho khách': '售予客户',
+  'Tạo lô': '建立批次', 'Gộp lô': '合并批次', 'Tách lô': '拆分批次', 'Gán tem': '绑定标签', 'Công ty kiểm soát': '公司核查', 'Công ty sửa khối lượng': '公司更正重量',
+  // tên ô
+  'Mã trại giống': '育苗场编码', 'Mã lứa giống': '苗批编码', 'Ngày xuất giống': '出苗日期', 'Số con giống': '蟹苗数量', 'Giấy của trại (tên giấy, số giấy)': '育苗场证照(名称、编号)', 'Giấy của trại có hạn đến': '育苗场证照有效期至', 'Số giấy kiểm dịch giống': '苗种检疫证编号', 'Xét nghiệm bệnh': '病害检测', 'Số phiếu xét nghiệm': '检测报告编号', 'Nơi xét nghiệm': '检测机构', 'Cỡ giống': '苗种规格',
+  'Mã hộ nuôi': '养殖户编码', 'Ao (mã ao, diện tích)': '养殖塘(编号、面积)', 'Khối lượng (kg)': '重量(公斤)', 'Cỡ cua (con/kg)': '规格(只/公斤)', 'Loại cua': '蟹类', 'Hình thức': '养殖方式', 'Mã vùng nuôi (nếu có)': '养殖区编码', 'Tiêu chuẩn nuôi (nếu có)': '养殖标准', 'Giấy chứng nhận tiêu chuẩn có hạn đến': '标准证书有效期至',
+  'Ao': '养殖塘', 'Loại thức ăn': '饲料种类', 'Mã lô giống (quét tem của trại)': '蟹苗批次号', 'Ngày thả': '放苗日期', 'Nguồn giống (cơ sở giống)': '苗种来源', 'Số lượng con': '数量(只)', 'Tên thuốc, chế phẩm': '药物、制剂名称', 'Ngày dùng': '使用日期', 'Ngày ngưng dùng trước thu hoạch': '捕捞前停药日期', 'Loại': '类别',
+  'Tình trạng cua': '蟹的状况', 'Việc đã làm (thay nước, vệ sinh ao…)': '已做工作', 'Độ mặn (phần nghìn)': '盐度(‰)', 'Độ pH': 'pH 值', 'Mua từ hộ (mã hộ)': '收购自养殖户(编码)', 'Điểm gom': '收购点', 'Số hộ trong lô': '批次内户数', 'Tình trạng': '状况',
+  'Tên vựa, đại lý': '货栈、代理商名称', 'Phân loại cỡ': '规格分级', 'Khối lượng sau phân loại (kg)': '分级后重量(公斤)', 'Bắt đầu giữ từ ngày': '暂养开始日期', 'Giữ đến ngày': '暂养结束日期', 'Cách giữ': '暂养方式', 'Hóa chất, chất xử lý đã dùng (không dùng thì ghi Không)': '使用的化学品或处理剂', 'Nhiệt độ nơi giữ (°C)': '暂养温度(°C)', 'Giấy của vựa (tên giấy, số giấy)': '货栈证照(名称、编号)', 'Giấy của vựa có hạn đến': '货栈证照有效期至',
+  'Cơ sở, mã cơ sở': '单位、单位编码', 'Kg ra': '产出(公斤)', 'Cách sơ chế': '初加工方式', 'Kg thành phẩm': '成品(公斤)', 'Sản phẩm, cách chế biến': '产品、加工方式', 'Hạn sử dụng': '保质期至', 'Nhiệt độ (°C)': '温度(°C)', 'Kho': '仓库',
+  'Cơ sở đóng gói, mã cơ sở': '包装单位、单位编码', 'Số thùng': '箱数', 'Khối lượng tịnh (kg)': '净重(公斤)', 'Quy cách thùng': '箱规', 'Kết quả kiểm tra': '检查结果', 'Đã kiểm những gì': '检查内容', 'Số phiếu kiểm nghiệm (nếu có)': '检验报告编号', 'Nơi kiểm nghiệm': '检验机构', 'Ngày kiểm nghiệm': '检验日期',
+  'Số giấy chứng nhận kiểm dịch': '检疫证书编号', 'Cơ quan cấp': '发证机关', 'Ngày cấp': '发证日期', 'Số chứng thư (nếu có)': '证书编号', 'Chứng thư có hạn đến': '证书有效期至',
+  'Đi từ': '出发地', 'Đến': '目的地', 'Nhiệt độ thùng (°C)': '箱内温度(°C)', 'Sân bay đi': '起运机场', 'Sân bay đến': '到达机场', 'Số kiện gửi': '发货件数', 'Sân bay nhận': '收货机场', 'Số kiện nhận': '收货件数', 'Tình trạng khi nhận': '收货状况',
+  'Khối lượng trên giấy (kg)': '证书所列重量(公斤)', 'Mã HS': 'HS 编码', 'Khách nước ngoài': '境外客户', 'Nước nhập khẩu': '进口国', 'Cửa khẩu xuất': '出口口岸', 'Kênh': '渠道', 'Cửa khẩu nhập': '进口口岸', 'Kg nhận': '收货重量(公斤)', 'Kho, cửa hàng': '仓库、门店',
+  // lựa chọn sẵn
+  'Đạt': '合格', 'Không đạt': '不合格', 'Chưa kiểm': '未检查', 'Cua gạch': '膏蟹', 'Cua thịt': '肉蟹', 'Cua y': 'Y 型蟹', 'Cua cốm': '重皮蟹', 'Lẫn loại': '混合', 'Nuôi': '养殖', 'Nuôi kết hợp rừng': '红树林混养', 'Khai thác tự nhiên': '野生捕捞',
+  'VietGAP': 'VietGAP', 'GlobalG.A.P.': 'GlobalG.A.P.', 'ASC': 'ASC', 'BAP': 'BAP', 'Hữu cơ': '有机', 'Chưa có': '暂无', 'Thuốc': '药物', 'Chế phẩm sinh học': '生物制剂', 'Hóa chất xử lý ao': '塘水处理剂', 'Vụ này không dùng thuốc': '本季未使用药物',
+  'Khỏe': '健康', 'Có con yếu': '部分虚弱', 'Có con chết': '部分死亡', 'Thay nước': '换水', 'Vệ sinh ao': '清塘', 'Kiểm tra cua': '检查蟹', 'San ao': '分塘', 'Sống khỏe': '鲜活健康',
+  'Giữ khô, phun ẩm': '干放喷雾保湿', 'Thả bể nước': '水池暂养', 'Kho mát': '冷藏间', 'Khác': '其他', 'Không': '无', 'Cua sống khỏe, đủ càng': '蟹鲜活、螯足完整', 'Sạch bùn, buộc dây chắc': '无泥、捆扎牢固', 'Đúng cỡ, đúng loại': '规格、品种相符',
+  'Tân Sơn Nhất (TP.HCM)': '新山一(胡志明市)', 'Nội Bài (Hà Nội)': '内排(河内)', 'Đà Nẵng': '岘港', 'Cần Thơ': '芹苴', 'Cà Mau': '金瓯', 'Nguyên vẹn': '完好', 'Có kiện móp, ướt': '部分包装变形或受潮', 'Thiếu kiện': '缺件',
+  'Trung Quốc': '中国', 'Hồng Kông (Trung Quốc)': '中国香港', 'Đài Loan (Trung Quốc)': '中国台湾', 'Hàn Quốc': '韩国', 'Singapore': '新加坡', 'Malaysia': '马来西亚', 'Móng Cái': '芒街', 'Hữu Nghị': '友谊', 'Lào Cai': '老街', 'Sân bay Nội Bài': '内排机场', 'Sân bay Tân Sơn Nhất': '新山一机场',
+  'Đường bộ': '公路', 'Đường biển': '海运', 'Đường hàng không': '空运', 'Đường sắt': '铁路',
+};

@@ -24,8 +24,11 @@ function parseCookies(req) {
   return out;
 }
 
+// Công ty và cơ sở đứng tên mã vào bằng tên đăng nhập, mật khẩu. Người khác dùng đường dẫn riêng.
+export const coMatKhau = (kind) => kind === 'admin' || kind === 'coso';
+
 export function startSession(req, res, user) {
-  const days = user.kind === 'admin' ? 30 : 180;
+  const days = coMatKhau(user.kind) ? 30 : 180;
   const id = token(32);
   const exp = new Date(Date.now() + days * DAY);
   insert('sessions', { id, user_id: user.id, created_at: nowIso(), expires_at: exp.toISOString() });
@@ -57,7 +60,7 @@ export function publicUser(u) {
   return {
     id: u.id, kind: u.kind, name: u.name, role: u.role, placeId: u.place_id,
     maHo: u.ma_ho, xa: u.xa, households: u.households ? JSON.parse(u.households) : [],
-    needsApproval: u.kind !== 'admin' && !!u.needs_approval,
+    needsApproval: !coMatKhau(u.kind) && !!u.needs_approval,
   };
 }
 
@@ -72,6 +75,14 @@ export function csrf(req, res, next) {
 }
 
 export const needLogin = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Cần đăng nhập. Mở lại đường dẫn riêng công ty gửi.' }));
+// Cơ sở đứng tên mã (đơn vị đứng tên mã số xuất khẩu): xem được mọi lô, không ghi, không sửa gì.
+// Chặn theo danh sách cho phép: đường nào không có ở đây thì bị từ chối, kể cả đường thêm sau này.
+const COSO_XEM = [/^\/lookup\/[^/]+$/, /^\/lots$/, /^\/lots\/[^/]+$/, /^\/dashboard$/, /^\/kiem-soat$/, /^\/export\/[^/]+\.(json|csv)$/, /^\/export\/[^/]+\/8-nhom\.(json|csv)$/];
+export const chanCoSo = (req, res, next) => {
+  if (req.user?.kind !== 'coso' || (req.method === 'GET' && COSO_XEM.some((re) => re.test(req.path)))) return next();
+  res.status(403).json({ error: 'Tài khoản cơ sở đứng tên mã chỉ xem lô hàng, không ghi, không sửa và không xem người dùng, tiền hàng, cài đặt.' });
+};
+export const needXem = (req, res, next) => (req.user?.kind === 'admin' || req.user?.kind === 'coso' ? next() : res.status(403).json({ error: 'Chỉ công ty và cơ sở đứng tên mã được xem phần này.' }));
 export const needAdmin = (req, res, next) => (req.user?.kind === 'admin' ? next() : res.status(403).json({ error: 'Chỉ công ty được làm việc này.' }));
 
 // Hạn chế đoán mật khẩu: 10 lần sai trong 15 phút mỗi địa chỉ.
@@ -82,7 +93,7 @@ export function login(req, res) {
   if (Date.now() - f.t > 15 * 60e3) { f.n = 0; f.t = Date.now(); }
   if (f.n >= 10) return res.status(429).json({ error: 'Sai quá nhiều lần. Thử lại sau 15 phút.' });
   const { login: name, password } = req.body || {};
-  const u = one("SELECT * FROM users WHERE login=? AND kind='admin' AND active=1", String(name || '').trim());
+  const u = one("SELECT * FROM users WHERE login=? AND kind IN ('admin','coso') AND active=1", String(name || '').trim());
   if (!u || !checkPw(password, u.pw)) {
     f.n++; fails.set(ip, f);
     return res.status(401).json({ error: 'Sai tên đăng nhập hoặc mật khẩu.' });
@@ -96,7 +107,7 @@ export function login(req, res) {
 // Mở đường dẫn riêng: /k/<mã> (người ở khâu) hoặc /h/<mã> (hộ nuôi, người ghi giúp).
 export function linkLogin(req, res) {
   const t = String(req.params.token || '');
-  const u = t.length >= 16 ? one("SELECT * FROM users WHERE token=? AND active=1 AND kind!='admin'", t) : null;
+  const u = t.length >= 16 ? one("SELECT * FROM users WHERE token=? AND active=1 AND kind NOT IN ('admin','coso')", t) : null;
   if (!u) {
     res.status(404).type('html').send(`<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đường dẫn không dùng được</title><body style="font:18px/1.5 system-ui;padding:24px;max-width:520px;margin:auto"><h1 style="font-size:24px">Đường dẫn này không dùng được</h1><p>Đường dẫn có thể đã được công ty đổi hoặc khóa. Liên hệ công ty để xin đường dẫn mới qua Zalo.</p></body></html>`);
     return;

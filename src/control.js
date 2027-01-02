@@ -2,7 +2,7 @@
 // Gom các lô có liên kết cha con thành từng chuỗi hàng, so khối lượng mua vào với khối lượng
 // hiện còn (hoặc đã giao), chỉ ra từng điểm chênh: lần cân lại, hàng loại ra, đóng thùng thiếu.
 import { all, getSettings, lotRow, eventRow, KHUC } from './db.js';
-import { STAGES, STAGE, stageName, evDef, KIEM_SOAT, LY_DO_CHUA_RO } from './stages.js';
+import { STAGES, STAGE, stageName, evDef, KIEM_SOAT, LY_DO_CHUA_RO, laChuyenKg } from './stages.js';
 import { num, round, nowIso } from './util.js';
 
 const STAGE_IX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]));
@@ -16,13 +16,15 @@ export function controlReport({ from = '', to = '', q = '', lotId = '' } = {}) {
   const askOf = (kg) => Math.max((kg || 0) * askPct / 100, 0.1);
 
   // 1. Lô và liên kết cha con (bỏ lô đã hủy), gom thành chuỗi.
-  const lots = all("SELECT * FROM lots WHERE status!='huy'").map(lotRow);
+  // Lô cua giống tính bằng số con, không có kg, nên không nằm trong sổ sản lượng.
+  const lots = all("SELECT * FROM lots WHERE status!='huy' AND kind!='giong'").map(lotRow);
   const byId = new Map(lots.map((l) => [l.id, l]));
-  const par = new Map(), kid = new Map();
+  const par = new Map(), kid = new Map(), layMotPhan = new Set();
   const up = new Map(lots.map((l) => [l.id, l.id]));
   const find = (x) => { let r = x; while (up.get(r) !== r) r = up.get(r); while (up.get(x) !== r) { const n = up.get(x); up.set(x, r); x = n; } return r; };
-  for (const k of all('SELECT parent, child FROM lot_links')) {
+  for (const k of all('SELECT parent, child, lay FROM lot_links')) {
     if (!byId.has(k.parent) || !byId.has(k.child)) continue;
+    if (k.lay) layMotPhan.add(k.parent + ' ' + k.child);
     (par.get(k.child) || par.set(k.child, []).get(k.child)).push(k.parent);
     (kid.get(k.parent) || kid.set(k.parent, []).get(k.parent)).push(k.child);
     up.set(find(k.parent), find(k.child));
@@ -82,7 +84,8 @@ export function controlReport({ from = '', to = '', q = '', lotId = '' } = {}) {
     const seenLoi = new Set();
     for (const l of g) {
       const k0 = num(l.kg) || 0;
-      const kids = (kid.get(l.id) || []).map((i) => byId.get(i));
+      // Lô con chỉ lấy một phần kg: số còn lại của lô nguồn đã ghi lại ngay lúc lấy, vẫn tính là hàng hiện còn của lô nguồn.
+      const kids = (kid.get(l.id) || []).filter((i) => !layMotPhan.has(l.id + ' ' + i)).map((i) => byId.get(i));
       // Lần ghi có trước hay sau khi lô được gộp, chia thùng: so theo thứ tự lưu (lô cũ chưa có thì so theo giờ).
       const before = (e, c) => (c.evSeq != null ? e.seq <= c.evSeq : String(e.savedAt) <= String(c.createdAt));
       let prev = k0, atLast = k0;
@@ -98,8 +101,11 @@ export function controlReport({ from = '', to = '', q = '', lotId = '' } = {}) {
         let v = num(e.data?.kg);
         // Đóng thùng do app ghi và bán lẻ từng phần không phải lần cân lại.
         if (v == null || e.via === 'tao-thung' || evDef(e.role, e.type)?.part) continue;
+        // Chuyển kg sang lô ghép, hoặc trả lại khi hủy ghép: không phải hao hụt, không phải tăng.
+        if (laChuyenKg(e)) { prev = v; if (kids.some((c) => before(e, c))) atLast = v; continue; }
         const batch = e.via === 'nhieu-thung';
-        if (batch) { const s = grpSum.get(e.grp); if (!(s > 0)) continue; v = k0 * v / s; }
+        if (batch && num(e.data?.phanKg) != null) v = num(e.data.phanKg);
+        else if (batch) { const s = grpSum.get(e.grp); if (!(s > 0)) continue; v = k0 * v / s; }
         const delta = v - prev;
         if (Math.abs(delta) > 0.005) {
           const p = { lotId: l.id, code: l.code, role: e.role, khau: stageName(e.role), type: e.type, at: e.at, by: e.by, before: prev, after: v, delta, kgLoi: loi, lyDo: e.data?.lyDoLech || '', n: 1 };

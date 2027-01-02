@@ -1,8 +1,10 @@
 // Nghiệp vụ ghi dữ liệu: tạo lô, ghi khâu, gộp, tách, tạo thùng, tem, phiếu ngày, duyệt.
 import { one, all, run, insert, update, tx, audit, newCode, newTagCode, uniqueCode, codeTaken, codePrefix, CODE_SAFE_RE, lotRow, eventRow, getSettings, placeRow } from './db.js';
-import { STAGE, evDef, SYSTEM_TYPES, KIEM_SOAT, SUA_KG } from './stages.js';
-import { nowIso, num, round, rid, normIso, distM, todayYmd, ymd6, randCode, fmtNum, parseJson, showT, xaLabel, UserError } from './util.js';
-import { resolveCode, parentsOf } from './trace.js';
+import { STAGE, evDef, SYSTEM_TYPES, KIEM_SOAT, SUA_KG, LAY_GHEP, TRA_GHEP, laChuyenKg } from './stages.js';
+import { nowIso, num, round, rid, normIso, distM, todayYmd, ymd6, randCode, fmtNum, parseJson, showT, xaLabel, UserError, coSoCanCuoc, LOI_CAN_CUOC } from './util.js';
+import { resolveCode, parentsOf, datKgHienTai } from './trace.js';
+import { hoAn } from './cong-khai.js';
+import { thuTruocNgung } from './canh-bao.js';
 import { applyMoney, whoOf } from './money.js';
 
 export { UserError };
@@ -21,7 +23,7 @@ function wantedCode(input, user) {
   }
   return new RegExp(`^${codePrefix()}-\\d{6}-[A-Z0-9]{3,8}$`).test(code) && !codeTaken(code) ? code : null;
 }
-const KIND_BY_ROLE = { ho: 'ho', lai: 'ho', gom: 'gom', vua: 'lo', cb: 'lo', goi: 'lo', xk: 'xuat' };
+const KIND_BY_ROLE = { giong: 'giong', ho: 'ho', lai: 'ho', gom: 'gom', vua: 'lo', cb: 'lo', goi: 'lo', xk: 'xuat' };
 const s200 = (v) => (v == null ? '' : String(v).trim().slice(0, 300));
 
 // Quyền theo khâu.
@@ -93,17 +95,22 @@ function cleanData(role, type, data, { batch = false } = {}) {
       if (PAST_DATE_KEYS.includes(f.k) && String(v) > todayYmd()) fail(`Ô "${f.label}" không được là ngày chưa tới.`);
     } else if (f.type === 's' && f.k !== 'loai' && !f.money) {
       if (!f.opts.includes(String(v))) fail(`Ô "${f.label}" chỉ chọn một trong: ${f.opts.join(', ')}.`);
-    } else v = s200(v);
+    } else {
+      v = s200(v);
+      if (coSoCanCuoc(v)) fail(`Ô "${f.label}": ${LOI_CAN_CUOC}`);
+    }
     out[f.k] = String(v);
   }
   if (out.ngayDung && out.ngayNgung && out.ngayNgung < out.ngayDung) fail('Ngày ngưng dùng phải sau ngày dùng.');
+  if (out.ngayVao && out.ngayRa && out.ngayRa < out.ngayVao) fail('Ngày hết giữ phải sau ngày bắt đầu giữ.');
+  if (out.doPH != null && Number(out.doPH) > 14) fail('Độ pH phải từ 0 đến 14.');
   return out;
 }
 
 // ---------- kiểm soát khối lượng ----------
 const KG_KEYS = ['kg', 'kgVao', 'kgLoi', 'kgBi', 'kgKeKhai', 'luong'];
-const COUNT_KEYS = ['thung', 'soHo', 'conChet', 'soKien', 'soLuong'];
-const PAST_DATE_KEYS = ['ngayTha', 'ngayDung', 'ngayCap'];
+const COUNT_KEYS = ['thung', 'soHo', 'conChet', 'soKien', 'soLuong', 'soCon'];
+const PAST_DATE_KEYS = ['ngayTha', 'ngayDung', 'ngayCap', 'ngayXuat', 'ngayVao', 'ngayKN'];
 const MAX_KG = 100000;
 const TOL_FLOOR = 0.1; // kg: chênh nhỏ hơn mức này coi như sai số cân
 
@@ -120,11 +127,16 @@ export function curKg(l) {
     const kg = num(parseJson(r.data, {}).kg);
     if (kg == null) continue;
     if (r.via !== 'nhieu-thung') return kg;
+    // Chuyến có lô đã lấy bớt kg đi ghép: phần của từng mã được ghi sẵn lúc lưu.
+    const phan = num(parseJson(r.data, {}).phanKg);
+    if (phan != null) return phan;
     const sum = all('SELECT l.kg FROM events e JOIN lots l ON l.id=e.lot_id WHERE e.grp=? AND e.void=0', r.grp).reduce((a, m) => a + (num(m.kg) || 0), 0);
     if (sum > 0 && num(l.kg) != null) return round(l.kg * kg / sum, 3);
   }
   return num(l.kg);
 }
+
+datKgHienTai((l) => curKg(l));
 
 // Tổng số kg đã ghi bán lẻ từng phần của một thùng, một lô.
 export function soldKg(l) {
@@ -134,6 +146,12 @@ export function soldKg(l) {
   return round(s, 3);
 }
 
+// Số kg của lô còn lấy đi ghép được: khối lượng hiện tại trừ phần đã bán lẻ. Lô đã gộp hết thì còn 0.
+export function kgCon(l) {
+  if (!l || l.status !== 'dang-theo-doi') return 0;
+  const cur = curKg(l);
+  return cur == null ? null : Math.max(0, round(cur - soldKg(l), 3));
+}
 // Người ghi đã xác nhận chênh khối lượng thì phải kèm lý do.
 function lechReason(input) {
   const r = s200(input?.lyDoLech);
@@ -292,8 +310,10 @@ export function createLot(input, user) {
   // Lái chỉ gõ mã hộ: xã và ao nuôi lấy theo hộ công ty đã đăng ký, để trang công khai có xã, giấy chứng nhận của ao.
   const reg = role !== 'ho' && maHo ? registeredHo(maHo) : null;
   if (reg && !xa) xa = reg.xa;
-  const kg = num(data.kg ?? input.kg);
-  if (kg == null || kg <= 0) fail('Nhập khối lượng (kg), phải lớn hơn 0.');
+  const giong = !!evDef(role, type)?.giong;
+  const kg = giong ? null : num(data.kg ?? input.kg);
+  if (giong && !(num(data.soCon) > 0)) fail('Nhập số con giống, phải lớn hơn 0.');
+  if (!giong && (kg == null || kg <= 0)) fail('Nhập khối lượng (kg), phải lớn hơn 0.');
   if (kg > MAX_KG) fail(`Khối lượng quá lớn (hơn ${fmtNum(MAX_KG, 0)} kg một lần ghi). Xem lại số vừa gõ.`);
   checkAt(ev.at);
   const confirmed = !user.needsApproval;
@@ -303,17 +323,51 @@ export function createLot(input, user) {
     const t = nowIso();
     const loc = locate(ev, user, role);
     insert('lots', {
-      id, code, kind: KIND_BY_ROLE[role] || 'lo', product: s200(input.product) || S.product, sci: S.sci, kg, boxes: num(input.boxes) || null,
+      id, code, kind: KIND_BY_ROLE[role] || 'lo', product: giong ? 'Cua giống' : s200(input.product) || S.product, sci: S.sci, kg, so_con: giong ? num(data.soCon) : null, boxes: num(input.boxes) || null,
       ma_ho: maHo, xa: xa || null, ao_id: loc.place_id && one("SELECT 1 FROM places WHERE id=? AND kind='ao'", loc.place_id) ? loc.place_id : reg?.aoId || null,
-      so_ho: num(data.soHo) || null, source: s200(input.source) || (maHo ? `Hộ ${maHo}${xa ? ', ' + xa : ''}` : data.nhanTu ? `Nhận từ ${data.nhanTu}` : ''),
+      so_ho: num(data.soHo) || null, source: s200(input.source) || (giong ? `Trại ${data.maTrai}, lứa ${data.maLua}` : maHo ? `Hộ ${maHo}${xa ? ', ' + xa : ''}` : data.nhanTu ? `Nhận từ ${data.nhanTu}` : ''),
       owner: S.company || null, origin: S.origin || null, status: 'dang-theo-doi', confirmed: confirmed ? 1 : 0,
       created_by: user.id, created_role: role, created_at: t, updated_at: t, last_role: role,
     });
     const e = eventObj({ id: ev.id, lotId: id, role, type, at: ev.at, data, input: ev, user, confirmed, loc });
     insert('events', e);
     audit(user.id, 'tao-lo', code, { role, type });
-    return { lot: lotRow(one('SELECT * FROM lots WHERE id=?', id)), event: eventRow(one('SELECT * FROM events WHERE id=?', e.id)) };
+    const lot = lotRow(one('SELECT * FROM lots WHERE id=?', id));
+    // Báo ngay khi thu hoạch trước ngày ngưng thuốc. Lái, người mua chỉ thấy câu chung, không thấy tên thuốc của hộ.
+    const som = thuTruocNgung(lot);
+    const canhBao = !som.length ? undefined : user.kind === 'worker' ? [`Hộ ${maHo} còn trong thời gian ngưng thuốc. Hỏi công ty trước khi giao hàng đi.`] : [...new Set(som.map((x) => x.t))];
+    return { lot, event: eventRow(one('SELECT * FROM events WHERE id=?', e.id)), ...(canhBao ? { canhBao } : {}) };
   });
+}
+
+// ---------- lô cua giống ----------
+// Số con của lô giống đã được các hộ ghi thả (không tính lần đã hủy).
+export function giongDaTha(code) {
+  let n = 0;
+  for (const r of all("SELECT data FROM events WHERE role='ho' AND type='Thả giống' AND void=0 AND lot_id IS NULL AND instr(data, ?) > 0", code)) {
+    const d = parseJson(r.data, {});
+    if (d.maLoGiong === code) n += num(d.soLuong) || 0;
+  }
+  return n;
+}
+// Thông tin lô giống trả cho người quét mã: không có tên người, không có giá.
+export function thongTinGiong(l) {
+  const d = parseJson(one("SELECT data FROM events WHERE lot_id=? AND role='giong' ORDER BY rowid LIMIT 1", l.id)?.data, {});
+  return { maTrai: d.maTrai || '', maLua: d.maLua || '', ngayXuat: d.ngayXuat || '', kiemDich: d.kiemDich || '', xetNghiem: d.xetNghiem || '', soCon: l.soCon, conLai: Math.max(0, (l.soCon || 0) - giongDaTha(l.code)) };
+}
+// Việc Thả giống có mã lô giống: mã phải là lô giống có trong app, số con không quá số còn lại.
+function kiemThaGiong(data) {
+  if (!data.maLoGiong) return;
+  const r = resolveCode(data.maLoGiong);
+  if (r.kind !== 'lot') fail(`Không thấy mã lô giống ${r.code}. Quét lại tem của trại giống, hoặc để trống ô này.`, 404);
+  const l = r.lot;
+  if (l.kind !== 'giong') fail(`Mã ${l.code} không phải lô giống. Quét tem của trại giống.`);
+  if (l.status === 'huy') fail(`Lô giống ${l.code} đã hủy.`);
+  const g = thongTinGiong(l), n = num(data.soLuong);
+  if (n != null && n > g.conLai) fail(`Lô giống ${l.code} còn ${fmtNum(g.conLai, 0)} con, bạn ghi thả ${fmtNum(n, 0)} con. Xem lại số con.`);
+  if (data.ngayTha && g.ngayXuat && data.ngayTha < g.ngayXuat) fail(`Ngày thả sớm hơn ngày trại xuất giống (${g.ngayXuat.split('-').reverse().join('/')}). Xem lại ngày.`);
+  data.maLoGiong = l.code;
+  if (!data.nguonGiong) data.nguonGiong = l.source;
 }
 
 // Ghi phần của một khâu cho một hoặc nhiều lô/thùng (quét nhiều thùng cùng chuyến).
@@ -329,6 +383,7 @@ export function recordEvent(input, user) {
     if (!maHo) fail('Thiếu mã hộ.');
     if (input.id && one('SELECT 1 FROM events WHERE id=?', input.id)) return { events: [eventRow(one('SELECT * FROM events WHERE id=?', input.id))], duplicate: true };
     const data = cleanData(role, type, input.data);
+    if (type === 'Thả giống') kiemThaGiong(data);
     checkAt(input.at);
     const loc = locate(input, user, role);
     const e = eventObj({ id: input.id && ID_RE.test(input.id) ? input.id : null, maHo, role, type, at: input.at, data, input, user, confirmed: !user.needsApproval, loc });
@@ -349,6 +404,8 @@ export function recordEvent(input, user) {
   if (missing.length) fail(`Không thấy ${missing.length === 1 ? 'mã' : 'các mã'}: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}. Tem trống phải gán vào lô trước.`, 404);
   const uniq = [...new Map(targets.map((l) => [l.id, l])).values()];
   if (uniq.some((l) => l.status === 'huy')) fail('Có lô đã hủy trong danh sách.');
+  const lg = uniq.find((l) => l.kind === 'giong');
+  if (lg) fail(`Mã ${lg.code} là lô cua giống. Chỉ hộ nuôi quét mã này, ở việc Thả giống.`);
   const batch = uniq.length > 1;
   const S = getSettings();
   const data = applyMoney(role, type, cleanData(role, type, input.data, { batch }), whoOf(user, role, S, input), S);
@@ -359,6 +416,8 @@ export function recordEvent(input, user) {
   const resent = input.id && one('SELECT 1 FROM events WHERE id=?', input.id);
   const at = resent ? input.at : orderedAt(input.at, uniq);
   if (!resent) Object.assign(data, eventKgGate(def, uniq, data, input, S));
+  // Chuyến có mã đã lấy bớt kg đi ghép: chia kg cả chuyến theo số kg đang có của từng mã, ghi sẵn vào từng lần ghi.
+  const phan = batch && num(data.kg) != null && uniq.some((l) => daLayGhep(l.id)) ? chiaKg(num(data.kg), uniq.map((l) => curKg(l) || 0)) : null;
   // Một lần ghi nhiều thùng: mỗi thùng một sự kiện, chung một nhóm (tiền chỉ tính một lần).
   const grp = batch ? (input.id || rid('g')) : null;
   const saleTo = def.money?.side === 'ban' && def.f.find((f) => f.k === def.money.party)?.pub ? s200(data[def.money.party]) : '';
@@ -368,7 +427,7 @@ export function recordEvent(input, user) {
     uniq.forEach((l, i) => {
       const eid = input.id ? (i === 0 ? input.id : `${input.id}-${i}`) : null;
       if (eid) { const ex = one('SELECT * FROM events WHERE id=?', eid); if (ex) { out.push(eventRow(ex)); return; } }
-      const e = { ...eventObj({ id: eid, lotId: l.id, role, type, at, data, input, user, confirmed, loc, via: batch ? 'nhieu-thung' : null }), grp };
+      const e = { ...eventObj({ id: eid, lotId: l.id, role, type, at, data: phan ? { ...data, phanKg: String(phan[i]) } : data, input, user, confirmed, loc, via: batch ? 'nhieu-thung' : null }), grp };
       insert('events', e);
       touch(l.id, role);
       // Bán cho khách cuối (giao khách trong nước, xuất khẩu): tên khách thành "Khách mua" của lô, thay tên ghi tạm lúc đóng thùng.
@@ -380,6 +439,17 @@ export function recordEvent(input, user) {
   });
 }
 
+const daLayGhep = (lotId) => !!one("SELECT 1 FROM events WHERE lot_id=? AND void=0 AND via IN ('lay-ghep','tra-ghep') LIMIT 1", lotId);
+// Chia một số kg theo tỉ lệ các phần, phần cuối nhận số dư để tổng khớp.
+function chiaKg(kg, phan) {
+  const tong = phan.reduce((a, b) => a + b, 0);
+  const out = phan.map((p) => round(tong > 0 ? kg * p / tong : kg / phan.length, 3));
+  out[out.length - 1] = round(out[out.length - 1] + kg - out.reduce((a, b) => a + b, 0), 3);
+  return out;
+}
+
+// Ghép nhiều lô thành một. input.lay = { <id lô nguồn>: số kg lấy }: bỏ trống thì lấy hết số kg còn.
+// Lấy một phần thì lô nguồn vẫn theo dõi tiếp với số kg còn lại; lấy hết thì lô nguồn đóng lại như trước.
 export function mergeLots(input, user, { force = false } = {}) {
   if (!force && !canDo(user, 'canMerge')) fail('Khâu của bạn không gộp lô.', 403);
   const ids = [...new Set(input.ids || [])];
@@ -390,32 +460,57 @@ export function mergeLots(input, user, { force = false } = {}) {
   // Lô đã gộp hoặc đã chia thùng mà gộp lần nữa thì khối lượng bị tính hai lần.
   const used = ls.filter((l) => l.status !== 'dang-theo-doi');
   if (used.length) fail(`${used.slice(0, 3).map((l) => l.code).join(', ')} đã ${used[0].status === 'da-gop' ? 'gộp vào lô khác' : 'tách, chia thùng'} rồi, không gộp lần nữa được. Chọn lô, thùng đang theo dõi.`);
+  if (ls.some((l) => l.kind === 'giong')) fail('Lô cua giống không ghép với lô cua thương phẩm được.');
   const role = user.kind === 'admin' ? (STAGE[input.role] ? input.role : 'vua') : user.role;
+  // Số kg lấy từ từng lô: không quá số kg còn của lô đó (lần cân gần nhất, trừ phần đã bán lẻ, đã ghép đi nơi khác).
+  const nhap = input.lay && typeof input.lay === 'object' ? input.lay : {};
+  const lay = ls.map((l) => {
+    const con = kgCon(l) ?? 0, raw = nhap[l.id];
+    if (raw == null || String(raw).trim() === '') {
+      if (con <= 0) fail(`Lô ${l.code} không còn kg để ghép.`);
+      return { l, con, kg: con };
+    }
+    const x = num(raw);
+    if (x == null || x <= 0) fail(`Lô ${l.code}: số kg lấy phải là số lớn hơn 0.`);
+    const kg = round(x, 3);
+    if (kg - con > 0.0005) fail(`Lô ${l.code} còn ${fmtNum(con, 2)} kg, không lấy ${fmtNum(kg, 2)} kg được. Nhập số không quá số kg còn.`);
+    if (l.kind === 'thung' && con - kg > 0.0005) fail(`Thùng ${l.code} chỉ ghép nguyên thùng (${fmtNum(con, 2)} kg). Muốn lấy một phần thì tách thùng trước.`);
+    return { l, con, kg };
+  });
   return tx(() => {
     const t = nowIso(), id = rid('l'), code = wantedCode(input, user) || newCode();
-    // Lấy khối lượng hiện tại của từng lô (lần cân gần nhất), không lấy kg lúc tạo.
-    const kg = round(ls.reduce((s, l) => s + (curKg(l) || 0), 0), 2);
+    const kg = round(lay.reduce((s, x) => s + x.kg, 0), 2);
     const kind = ['thung', 'xuat', 'lo', 'gom'].includes(input.kind) ? input.kind : 'lo';
     insert('lots', {
       id, code, kind, product: ls[0].product, sci: ls[0].sci, kg, boxes: kind === 'xuat' ? ls.filter((l) => l.kind === 'thung').length || null : null,
       owner: ls.find((l) => l.owner)?.owner || null, origin: ls[0].origin, buyer: s200(input.buyer) || null, packer: s200(input.packer) || null,
       source: `Gộp ${ls.length} lô`, status: 'dang-theo-doi', created_by: user.id, created_role: role, created_at: t, updated_at: t, last_role: role,
     });
-    for (const l of ls) {
-      insert('lot_links', { parent: l.id, child: id });
-      run("UPDATE lots SET status='da-gop', updated_at=? WHERE id=?", t, l.id);
-    }
     const loc = locate(input, user, role);
-    insert('events', eventObj({ lotId: id, role, type: 'Gộp lô', at: t, data: { kg: String(kg), tuLo: ls.map((l) => l.code).join(', ') }, input, user, confirmed: true, loc, via: 'gop' }));
-    audit(user.id, 'gop-lo', code, { from: ls.map((l) => l.code) });
+    for (const { l, kg: k } of lay) {
+      const cur = curKg(l) ?? 0, motPhan = cur - k > 0.0005;
+      insert('lot_links', { parent: l.id, child: id, kg: k, lay: motPhan ? 1 : 0 });
+      if (!motPhan) { run("UPDATE lots SET status='da-gop', updated_at=? WHERE id=?", t, l.id); continue; }
+      ghiChuyenKg(l, LAY_GHEP, 'lay-ghep', round(cur - k, 3), k, code, role, user, t);
+    }
+    insert('events', eventObj({ lotId: id, role, type: 'Gộp lô', at: t, data: { kg: String(kg), tuLo: lay.map((x) => `${x.l.code} (${fmtNum(x.kg, 2)} kg)`).join(', ') }, input, user, confirmed: true, loc, via: 'gop' }));
+    audit(user.id, 'gop-lo', code, { from: lay.map((x) => `${x.l.code}: ${x.kg} kg`) });
     return { lot: lotRow(one('SELECT * FROM lots WHERE id=?', id)) };
   });
+}
+
+// App tự ghi vào lô nguồn số kg còn lại sau khi lấy đi ghép, hoặc sau khi hủy ghép.
+function ghiChuyenKg(l, type, via, con, chuyen, vaoLo, role, user, t) {
+  const sau = one('SELECT MAX(at) m FROM events WHERE lot_id=? AND void=0', l.id)?.m;
+  insert('events', eventObj({ lotId: l.id, role, type, at: [t, sau].filter(Boolean).sort().pop(), data: { kg: String(con), layRa: String(chuyen), vaoLo }, input: {}, user, confirmed: true, via, loc: null }));
+  run('UPDATE lots SET updated_at=? WHERE id=?', t, l.id);
 }
 
 export function splitLot(id, input, user) {
   if (!canDo(user, 'canMerge')) fail('Khâu của bạn không tách lô.', 403);
   const l = lotRow(one('SELECT * FROM lots WHERE id=?', id));
   if (!l) fail('Không thấy lô.', 404);
+  if (l.kind === 'giong') fail('Lô cua giống tính bằng số con, không tách theo kg được.');
   const parts = (input.parts || []).map(num).filter((x) => x != null && x > 0);
   if (parts.length < 2) fail('Cần ít nhất 2 phần, mỗi phần một số kg.');
   if (parts.length > 200) fail('Tối đa 200 phần.');
@@ -441,8 +536,8 @@ export function splitLot(id, input, user) {
     const t = nowIso(), kids = [];
     for (const kg of parts) {
       const cid = rid('l'), code = newCode();
-      insert('lots', { id: cid, code, kind: input.kind === 'thung' ? 'thung' : 'lo', product: l.product, sci: l.sci, kg, owner: l.owner, origin: l.origin, ma_ho: l.maHo, xa: l.xa, source: `Tách từ ${l.code}`, status: 'dang-theo-doi', created_by: user.id, created_role: role, created_at: t, updated_at: t, last_role: role });
-      insert('lot_links', { parent: l.id, child: cid });
+      insert('lots', { id: cid, code, kind: input.kind === 'thung' ? 'thung' : 'lo', product: l.product, sci: l.sci, kg, owner: l.owner, origin: l.origin, ma_ho: l.maHo, xa: l.xa, ao_id: l.aoId, source: `Tách từ ${l.code}`, status: 'dang-theo-doi', created_by: user.id, created_role: role, created_at: t, updated_at: t, last_role: role });
+      insert('lot_links', { parent: l.id, child: cid, kg });
       kids.push({ id: cid, code, kg });
     }
     run("UPDATE lots SET status='da-tach', updated_at=? WHERE id=?", t, l.id);
@@ -462,11 +557,12 @@ export function makeBoxes(id, input, user) {
   if (l.status === 'huy') fail(`Lô ${l.code} đã hủy, không đóng thùng được.`);
   if (l.status === 'da-gop') fail(`Lô ${l.code} đã gộp vào lô lớn hơn. Đóng thùng từ lô gộp.`);
   if (l.kind === 'thung') fail('Mã này là thùng, không chia thùng tiếp được.');
+  if (l.kind === 'giong') fail('Lô cua giống không đóng thùng được.');
   const n = Math.round(num(input.n) || 0);
   if (n < 1 || n > 500) fail('Số thùng từ 1 đến 500.');
   // Phần còn lại của lô sau các lần đóng thùng, tách trước đó.
   const cur = curKg(l);
-  const kidsKg = all('SELECT c.kg FROM lot_links k JOIN lots c ON c.id=k.child WHERE k.parent=? AND c.status!=?', id, 'huy').reduce((a, c) => a + (num(c.kg) || 0), 0);
+  const kidsKg = all('SELECT c.kg FROM lot_links k JOIN lots c ON c.id=k.child WHERE k.parent=? AND k.lay=0 AND c.status!=?', id, 'huy').reduce((a, c) => a + (num(c.kg) || 0), 0);
   const left = cur != null ? round(cur - kidsKg, 3) : null;
   let kgEach = num(input.kgEach);
   if (kgEach != null && kgEach <= 0) fail('Kg mỗi thùng phải lớn hơn 0.');
@@ -484,7 +580,7 @@ export function makeBoxes(id, input, user) {
     for (let i = 1; i <= n; i++) {
       const cid = rid('l'), code = uniqueCode(`${l.code}-T${String(existing + i).padStart(3, '0')}`);
       insert('lots', { id: cid, code, kind: 'thung', product: l.product, sci: l.sci, kg: kgEach, owner: l.owner, origin: l.origin, packer: s200(input.packer) || l.packer, buyer: s200(input.buyer) || l.buyer, source: `Thùng ${existing + i} của lô ${l.code}`, status: 'dang-theo-doi', created_by: user.id, created_role: role, created_at: t, updated_at: t, last_role: role });
-      insert('lot_links', { parent: l.id, child: cid });
+      insert('lot_links', { parent: l.id, child: cid, kg: kgEach });
       insert('tags', { id: rid('t'), code, lot_id: cid, batch, created_at: t, assigned_at: t });
       boxes.push({ id: cid, code });
     }
@@ -508,6 +604,7 @@ export function packBoxes(input, user) {
   if (ls.some((l) => !l)) fail('Có lô không tồn tại.');
   if (ls.some((l) => l.status === 'huy')) fail('Có lô đã hủy.');
   if (ls.some((l) => l.kind === 'thung')) fail('Trong danh sách có mã thùng. Chỉ chọn lô nguyên liệu để đóng thùng.');
+  if (ls.some((l) => l.kind === 'giong')) fail('Trong danh sách có lô cua giống. Chỉ chọn lô cua thương phẩm để đóng thùng.');
   if (ls.some((l) => l.status !== 'dang-theo-doi')) fail('Có lô đã gộp hoặc đã chia thùng rồi.');
   return tx(() => {
     let lotId = ids[0];
@@ -558,6 +655,22 @@ export function confirmEvent(id, user) {
   audit(user.id, 'xac-nhan', id);
   return { ok: true };
 }
+// Hủy ghép: trả lại cho lô nguồn đúng số kg đã lấy.
+function traKgGhep(link, lotGhep, user, t) {
+  const src = lotRow(one('SELECT * FROM lots WHERE id=?', link.parent));
+  const moc = one("SELECT rowid AS r, id FROM events WHERE lot_id=? AND void=0 AND via='lay-ghep' AND instr(data, ?) > 0 ORDER BY rowid DESC LIMIT 1", src.id, `"vaoLo":"${lotGhep.code}"`);
+  const sauDo = moc && all('SELECT data FROM events WHERE lot_id=? AND void=0 AND rowid>?', src.id, moc.r).some((e) => num(parseJson(e.data, {}).kg) != null);
+  // Phần còn lại đã được lô khác lấy hết: lô nguồn đang đóng. Mở lại với đúng số kg vừa trả,
+  // và đổi lần lấy hết đó thành "lấy một phần" để sau này hủy cũng trả đúng số của nó.
+  const het = src.status === 'da-gop';
+  if (moc && !sauDo && !het) run('UPDATE events SET void=1, void_reason=? WHERE id=?', `Hủy ghép lô ${lotGhep.code}`, moc.id);
+  else {
+    const con = round((het ? 0 : curKg(src) ?? 0) + link.kg, 3);
+    if (het) run('UPDATE lot_links SET lay=1 WHERE parent=? AND lay=0', src.id);
+    ghiChuyenKg(src, TRA_GHEP, 'tra-ghep', con, link.kg, lotGhep.code, user.kind === 'admin' ? (lotGhep.created_role || 'vua') : user.role, user, t);
+  }
+  run("UPDATE lots SET status=CASE WHEN status='da-gop' THEN 'dang-theo-doi' ELSE status END, updated_at=? WHERE id=?", t, src.id);
+}
 export function voidEvent(id, reason, user) {
   const e = one('SELECT * FROM events WHERE id=?', id);
   if (!e) fail('Không thấy lần ghi.', 404);
@@ -567,14 +680,20 @@ export function voidEvent(id, reason, user) {
   tx(() => {
     const t = nowIso();
     const lot = e.lot_id ? one('SELECT * FROM lots WHERE id=?', e.lot_id) : null;
-    const kids = lot ? all("SELECT c.* FROM lot_links k JOIN lots c ON c.id=k.child WHERE k.parent=? AND c.status!='huy'", lot.id) : [];
+    if (laChuyenKg(e)) fail(`Lần này do app ghi khi ghép lô. Muốn trả lại kg thì hủy lần Gộp lô ở lô ${parseJson(e.data, {}).vaoLo || 'ghép'}.`);
+    const sauLay = lot && num(parseJson(e.data, {}).kg) != null && one("SELECT data FROM events WHERE lot_id=? AND void=0 AND via IN ('lay-ghep','tra-ghep') AND rowid>(SELECT rowid FROM events WHERE id=?) LIMIT 1", lot.id, id);
+    if (sauLay) fail(`Sau lần ghi này, lô ${lot.code} đã lấy kg ghép vào lô ${parseJson(sauLay.data, {}).vaoLo}. Hủy lần ghép đó trước, hoặc dùng mục sửa khối lượng của lô.`);
+    const kids = lot ? all("SELECT c.*, k.lay AS mot_phan FROM lot_links k JOIN lots c ON c.id=k.child WHERE k.parent=? AND c.status!='huy'", lot.id) : [];
     const busy = (c) => one('SELECT COUNT(*) n FROM events WHERE lot_id=? AND void=0', c.id).n > 0 || one("SELECT COUNT(*) n FROM lot_links k JOIN lots x ON x.id=k.child WHERE k.parent=? AND x.status!='huy'", c.id).n > 0;
     if (lot && e.via === 'gop') {
       // Hủy gộp lô: lô gộp bị hủy, các lô nguồn trở lại "đang theo dõi".
       if (kids.length) fail(`Lô ${lot.code} đã đóng thùng hoặc gộp tiếp. Hủy các bước sau trước rồi mới hủy gộp.`);
       const others = one('SELECT COUNT(*) n FROM events WHERE lot_id=? AND void=0 AND id!=?', lot.id, id).n;
       if (others) fail(`Lô gộp ${lot.code} còn ${others} lần ghi khác. Hủy các lần ghi đó trước rồi mới hủy gộp.`);
-      for (const p of all('SELECT parent FROM lot_links WHERE child=?', lot.id)) run("UPDATE lots SET status='dang-theo-doi', updated_at=? WHERE id=? AND status='da-gop'", t, p.parent);
+      for (const p of all('SELECT parent, kg, lay FROM lot_links WHERE child=?', lot.id)) {
+        if (p.lay) traKgGhep(p, lot, user, t);
+        else run("UPDATE lots SET status='dang-theo-doi', updated_at=? WHERE id=? AND status='da-gop'", t, p.parent);
+      }
       run('DELETE FROM lot_links WHERE child=?', lot.id);
       run("UPDATE lots SET status='huy', updated_at=? WHERE id=?", t, lot.id);
       undone.lots = 1;
@@ -587,7 +706,7 @@ export function voidEvent(id, reason, user) {
         run("UPDATE lots SET status='huy', updated_at=? WHERE id=?", t, c.id);
         run('DELETE FROM lot_links WHERE parent=? AND child=?', lot.id, c.id);
       }
-      const left = kids.length - mine.length;
+      const left = kids.filter((c) => !c.mot_phan).length - mine.length;
       run('UPDATE lots SET status=?, boxes=?, updated_at=? WHERE id=?', left ? lot.status : 'dang-theo-doi', e.via === 'tao-thung' ? (Math.max(0, (lot.boxes || 0) - mine.length) || null) : lot.boxes, t, lot.id);
       undone.lots = mine.length;
     }
@@ -597,6 +716,7 @@ export function voidEvent(id, reason, user) {
       const after = one('SELECT COUNT(*) n FROM events WHERE lot_id=? AND void=0 AND id!=?', lot.id, id).n;
       if (after) fail(`Lô ${lot.code} còn ${after} lần ghi sau lần tạo lô. Hủy các lần ghi đó trước rồi mới hủy lần ghi tạo lô.`);
     }
+    if (lot?.kind === 'giong' && !e.via && giongDaTha(lot.code) > 0) fail(`Đã có hộ ghi thả giống từ lô ${lot.code}. Hủy các lần thả giống đó trước.`);
     run('UPDATE events SET void=1, void_reason=? WHERE id=?', s200(reason), id);
     // Lô gốc không còn lần ghi nào: hủy luôn lô để khối lượng của nó không còn nằm trong sổ.
     if (lot && !undone.lots) {
@@ -620,6 +740,7 @@ export function adjustKg(lotId, input, user) {
   const l = lotRow(one('SELECT * FROM lots WHERE id=?', lotId));
   if (!l) fail('Không thấy lô.', 404);
   if (l.status === 'huy') fail('Lô đã hủy, không sửa khối lượng được.');
+  if (l.kind === 'giong') fail('Lô cua giống tính bằng số con, không có khối lượng để sửa.');
   const kg = num(input.kg);
   if (!(kg > 0)) fail('Khối lượng phải lớn hơn 0.');
   if (kg > MAX_KG) fail(`Khối lượng quá lớn (trên ${MAX_KG} kg). Kiểm tra lại số.`);
@@ -640,6 +761,7 @@ export function controlSign(lotId, input, user) {
   if (user.kind !== 'admin') fail('Chỉ tài khoản công ty ghi kiểm soát.', 403);
   const l = lotRow(one('SELECT * FROM lots WHERE id=?', lotId));
   if (!l) fail('Không thấy lô.', 404);
+  if (l.kind === 'giong') fail('Lô cua giống không nằm trong sổ sản lượng.');
   const ketQua = input.ketQua === 'chua-dat' ? 'Chưa đạt' : 'Đạt';
   const note = s200(input.ghiChu);
   if (ketQua === 'Chưa đạt' && note.length < 2) fail('Ghi rõ điểm chưa đạt.');
@@ -660,6 +782,18 @@ export function parseRange(s, max) {
     for (let i = Math.min(a, b); i <= Math.max(a, b) && i - Math.min(a, b) < 1000; i++) if (i >= 1 && i <= max) o.add(i);
   });
   return [...o];
+}
+// Phiếu ngày: mỗi thùng lấy bao nhiêu kg từ từng dòng thu mua, sao cho không dòng nào bị lấy quá số đã mua.
+// Thùng ít nguồn chia trước, thùng nhiều nguồn chia theo phần còn lại của từng dòng.
+function chiaPhieu(dong, kgOf) {
+  const con = { ...kgOf }, out = {};
+  for (const d of [...dong].sort((a, b) => a.src.length - b.src.length || a.i - b.i)) {
+    const kg = d.kg ?? d.src.reduce((a, k) => a + kgOf[k], 0), co = d.src.map((k) => Math.max(0, con[k]));
+    const phan = chiaKg(kg, co.some((x) => x > 0) ? co : d.src.map((k) => kgOf[k]));
+    out[d.i] = {};
+    d.src.forEach((k, j) => { out[d.i][k] = phan[j]; con[k] = round(con[k] - phan[j], 3); });
+  }
+  return out;
 }
 export function savePhieu(P, user) {
   if (!P || !/^\d{4}-\d\d-\d\d$/.test(P.date || '')) fail('Chọn ngày phiếu.');
@@ -702,27 +836,29 @@ export function savePhieu(P, user) {
   const pcode = randCode(3);
   const muas = Object.fromEntries(rows.map((r) => [r.i, muaData(r)]));
   return tx(() => {
-    const t = nowIso(), hoId = {}, pid = rid('p');
+    const t = nowIso(), hoId = {}, pid = rid('p'), an = hoAn();
     for (const r of rows) {
       const id = rid('l');
       hoId[r.i] = id;
       const xa = String(r.xa || '').trim();
       const ao = one("SELECT * FROM places WHERE kind='ao' AND ma_ho=?", r.maHo);
-      insert('lots', { id, code: uniqueCode(`${codePrefix()}-${dd}-${r.maHo.replace(/[^A-Z0-9]/g, '').slice(0, 10)}`), kind: 'ho', product: S.product, sci: S.sci, kg: r.kgN, ma_ho: r.maHo, xa: xa || ao?.xa || null, ao_id: ao?.id || null, source: `Hộ ${r.maHo}${xa ? ', ' + xa : ''}`, owner: S.company || null, origin: S.origin, status: 'dang-theo-doi', phieu_id: pid, created_by: user.id, created_role: 'lai', created_at: t, updated_at: t, last_role: 'lai' });
+      // Mã lô từ phiếu có mã hộ cho dễ nhận. Hộ không đồng ý công khai thì mã lô không mang mã hộ.
+      insert('lots', { id, code: uniqueCode(`${codePrefix()}-${dd}-${an.has(r.maHo) ? `${pcode}-${String(r.i).padStart(3, '0')}` : r.maHo.replace(/[^A-Z0-9]/g, '').slice(0, 10)}`), kind: 'ho', product: S.product, sci: S.sci, kg: r.kgN, ma_ho: r.maHo, xa: xa || ao?.xa || null, ao_id: ao?.id || null, source: `Hộ ${r.maHo}${xa ? ', ' + xa : ''}`, owner: S.company || null, origin: S.origin, status: 'dang-theo-doi', phieu_id: pid, created_by: user.id, created_role: 'lai', created_at: t, updated_at: t, last_role: 'lai' });
       const loc = ao ? { lat: ao.lat, lng: ao.lng, gps: 'diem', place_id: ao.id, place_code: ao.code, place_name: ao.name } : { place_name: xa ? xaLabel(xa).replace(/^x/, 'X') : null };
       insert('events', eventObj({ lotId: id, role: 'lai', type: 'Mua tại ao', at: at(gio(r.gio, '08:00')), data: muas[r.i], input: {}, user, confirmed: true, via: 'phieu', loc }));
     }
     const pk = P.daiLy ? one('SELECT * FROM places WHERE name=?', String(P.daiLy).trim()) : null;
     const pkLoc = pk ? { lat: pk.lat, lng: pk.lng, gps: 'diem', place_id: pk.id, place_code: pk.code, place_name: pk.name } : { place_name: s200(P.daiLy) || null };
-    const boxes = [], used = new Set();
+    const boxes = [], used = new Set(), phanBo = chiaPhieu(dong, kgOf);
     (P.dong || []).forEach((r, i) => {
       const src = parseRange(r.tu, thu.length).map((k) => hoId[k]).filter(Boolean);
       if (!src.length) return;
+      const lay = phanBo[i + 1] || {}, dongCua = Object.fromEntries(Object.entries(hoId).map(([k, v]) => [v, k]));
       src.forEach((s) => used.add(s));
       const kg = num(r.kg) ?? round(src.reduce((a, sid) => a + (num(one('SELECT kg FROM lots WHERE id=?', sid).kg) || 0), 0), 2);
       const id = rid('l'), code = uniqueCode(`${codePrefix()}-${dd}-${pcode}-T${String(boxes.length + 1).padStart(3, '0')}`);
       insert('lots', { id, code, kind: 'thung', product: S.product, sci: S.sci, kg, packer: s200(P.daiLy) || null, buyer: s200(P.khach) || null, owner: S.company || null, origin: S.origin, source: `Thùng đóng tại ${s200(P.daiLy) || 'đại lý'}`, status: 'dang-theo-doi', phieu_id: pid, created_by: user.id, created_role: 'goi', created_at: t, updated_at: t, last_role: 'goi' });
-      for (const s of src) insert('lot_links', { parent: s, child: id });
+      for (const s of src) insert('lot_links', { parent: s, child: id, kg: lay[dongCua[s]] ?? null });
       insert('events', eventObj({ lotId: id, role: 'goi', type: 'Đóng thùng', at: at(gio(P.gioDong, '12:00')), data: { coSo: s200(P.daiLy), kg: String(kg), thung: '1' }, input: {}, user, confirmed: true, via: 'phieu', loc: pkLoc }));
       insert('tags', { id: rid('t'), code, lot_id: id, batch: `Phiếu ngày ${P.date.split('-').reverse().join('/')} (${pcode})`, created_at: t, assigned_at: t });
       boxes.push({ id, code, kg });
@@ -733,7 +869,7 @@ export function savePhieu(P, user) {
       const xid = rid('l'), kg = round(boxes.reduce((a, b) => a + (num(b.kg) || 0), 0), 2);
       const code = uniqueCode(`${codePrefix()}-${dd}-${pcode}-GK`);
       insert('lots', { id: xid, code, kind: 'xuat', product: S.product, sci: S.sci, kg, boxes: boxes.length, buyer: s200(P.khach), packer: s200(P.daiLy) || null, owner: S.company || null, origin: S.origin, source: `Giao ${s200(P.khach)}`, status: 'dang-theo-doi', phieu_id: pid, created_by: user.id, created_role: 'xk', created_at: t, updated_at: t, last_role: 'xk' });
-      for (const b of boxes) { insert('lot_links', { parent: b.id, child: xid }); run("UPDATE lots SET status='da-gop' WHERE id=?", b.id); }
+      for (const b of boxes) { insert('lot_links', { parent: b.id, child: xid, kg: b.kg }); run("UPDATE lots SET status='da-gop' WHERE id=?", b.id); }
       const gk = { giaoCho: s200(P.khach), kg: String(kg), thung: String(boxes.length) };
       if (xkType === 'Xuất khẩu') { if (s200(P.nuocNhap)) gk.nuocNhap = s200(P.nuocNhap); if (s200(P.cuaKhau)) gk.cuaKhau = s200(P.cuaKhau); }
       if (num(P.giaBan) != null) Object.assign(gk, { gia: String(num(P.giaBan)), loaiTien: xkType === 'Xuất khẩu' ? String(P.loaiTien || 'VND') : 'VND', ...(num(P.tiGia) != null ? { tiGia: String(num(P.tiGia)) } : {}), traNgay: P.traBan || (num(P.daTraBan) != null ? '' : 'no'), ...(num(P.daTraBan) != null ? { daTra: String(num(P.daTraBan)) } : {}) });

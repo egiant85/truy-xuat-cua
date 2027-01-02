@@ -4,14 +4,14 @@
 // Khi công ty có mẫu riêng thì sửa bố cục trong tệp này cho khớp.
 // Biểu mẫu không in giá mua bán, không in họ tên hộ nuôi (cột họ tên để trống cho ghi tay).
 import { all, one, lotRow, getSettings, KHUC } from './db.js';
-import { ancestors, descendants, lotsByIds, eventsOf } from './trace.js';
+import { ancestors, descendants, lotsByIds, eventsOf, eventsChuoi, phanGop } from './trace.js';
 import { stageName, evDef, fieldLabel, isPrivateField, KIEM_SOAT, SUA_KG, SYSTEM_TYPES } from './stages.js';
 import { curKg } from './service.js';
 import { controlReport } from './control.js';
 import { qrSvg, qrUrl } from './render.js';
 import { esc, fmtNum, showT, num, round, nowIso, xaLabel } from './util.js';
 
-const KIND = { ho: 'Lô hộ nuôi', gom: 'Lô thu gom', lo: 'Lô hàng', thung: 'Thùng', xuat: 'Lô xuất' };
+const KIND = { giong: 'Lô cua giống', ho: 'Lô hộ nuôi', gom: 'Lô thu gom', lo: 'Lô hàng', thung: 'Thùng', xuat: 'Lô xuất' };
 export const FORMS = {
   'giao-nhan': 'Biên bản giao nhận hàng',
   'bang-ke': 'Bảng kê nguồn gốc nguyên liệu',
@@ -71,29 +71,6 @@ async function header(S, code, soPhieu) {
 const CK = (t) => `<span class="ck"><span class="box"></span>${esc(t)}</span>`;
 const sign = (...names) => `<div class="sign" style="grid-template-columns:repeat(${names.length},1fr)">${names.map((n) => `<div><b>${esc(n)}</b><small>(Ký, ghi rõ họ tên)</small></div>`).join('')}</div>`;
 
-// Phần hàng của lô gốc chảy vào lô đang xem (lô gốc có thể đã tách, chỉ một phần đi vào lô này).
-function fractions(target, ids, lots) {
-  const set = new Set([...ids, target]);
-  const kids = new Map();
-  for (const r of ids.length ? chunked(ids, (p) => all(`SELECT parent, child FROM lot_links WHERE parent IN (${p.map(() => '?').join(',')})`, ...p)) : []) {
-    (kids.get(r.parent) || kids.set(r.parent, []).get(r.parent)).push(r.child);
-  }
-  const kidLots = lotsByIds([...new Set([...kids.values()].flat())].filter((i) => !lots[i]));
-  const kgOf = (i) => num((lots[i] || kidLots[i])?.kg) || 0;
-  const alive = (i) => (lots[i] || kidLots[i]) && (lots[i] || kidLots[i]).status !== 'huy';
-  const memo = new Map([[target, 1]]);
-  const frac = (id, depth = 0) => {
-    if (memo.has(id)) return memo.get(id);
-    if (depth > 30) return 0;
-    const cs = (kids.get(id) || []).filter(alive);
-    const total = cs.reduce((a, c) => a + kgOf(c), 0);
-    let f = 0;
-    for (const c of cs) if (set.has(c)) f += (total > 0 ? kgOf(c) / total : 1 / cs.length) * frac(c, depth + 1);
-    memo.set(id, f);
-    return f;
-  };
-  return frac;
-}
 function chunked(ids, fn) { const out = []; for (let i = 0; i < ids.length; i += KHUC) out.push(...fn(ids.slice(i, i + KHUC))); return out; }
 
 function loadLot(lotId) {
@@ -175,14 +152,14 @@ export async function bangKePage(query) {
   const hasParent = new Set(chunked(ids, (p) => all(`SELECT DISTINCT child FROM lot_links WHERE child IN (${p.map(() => '?').join(',')})`, ...p)).map((r) => r.child));
   const roots = ids.filter((i) => !hasParent.has(i) && lots[i] && lots[i].status !== 'huy').map((i) => lots[i]);
   const evs = eventsOf(roots.map((r) => r.id));
-  const frac = fractions(l.id, ids, lots);
+  const gop = phanGop(l.id, anc, lots, curKg);
   const rows = roots.map((r) => {
     const mine = evs.filter((e) => e.lotId === r.id);
     const first = mine.find((e) => evDef(e.role, e.type)) || mine[0];
     // Số kg mua: số lúc tạo lô, cộng phần công ty đã đính chính (nếu có).
     const adj = mine.filter((e) => e.type === SUA_KG).reduce((a, e) => a + ((num(e.data?.kg) || 0) - (num(e.data?.kgTruoc) || 0)), 0);
-    const kgMua = round((num(r.kg) || 0) + adj, 2), f = frac(r.id);
-    return { code: r.code, maHo: r.maHo || first?.data?.tuHo || '', xa: r.xa || '', at: first?.at || r.createdAt, loai: first?.data?.loai || '', kgMua, f, kgGop: round(kgMua * f, 2), khau: stageName(first?.role || r.lastRole || ''), nguon: r.maHo ? '' : (r.source || '') };
+    const kgMua = round((num(r.kg) || 0) + adj, 2), f = gop.phan(r.id), kgLay = gop.kg(r.id);
+    return { code: r.code, maHo: r.maHo || first?.data?.tuHo || '', xa: r.xa || '', at: first?.at || r.createdAt, loai: first?.data?.loai || '', kgMua, f, kgGop: r.id === l.id ? kgMua : round(kgLay ?? kgMua * f, 2), khau: stageName(first?.role || r.lastRole || ''), nguon: r.maHo ? '' : (r.source || '') };
   }).sort((a, b) => String(a.at).localeCompare(String(b.at)) || a.code.localeCompare(b.code));
   const partial = rows.some((r) => r.f < 0.999);
   const tongMua = round(rows.reduce((a, r) => a + r.kgMua, 0), 2), tongGop = round(rows.reduce((a, r) => a + r.kgGop, 0), 2);
@@ -194,7 +171,7 @@ export async function bangKePage(query) {
     <table><thead><tr><th style="width:11mm">STT</th><th style="width:20mm">Mã hộ nuôi</th><th style="width:36mm">Họ tên chủ hộ<br><span style="font-weight:400">(ghi tay nếu cần)</span></th><th>Xã, nơi nuôi</th><th style="width:21mm">Ngày thu mua</th><th style="width:30mm">Mã lô gốc</th><th style="width:18mm">Loại cua</th><th style="width:19mm">Kg mua</th>${partial ? '<th style="width:21mm">Kg vào lô này</th>' : ''}</tr></thead>
       <tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td>${esc(r.maHo || '')}</td><td>${r.maHo ? '' : esc(r.nguon)}</td><td>${esc(r.xa ? xaLabel(r.xa) : '')}</td><td class="c">${esc(showT(r.at, true))}</td><td class="ma">${MA(r.code)}</td><td>${esc(r.loai)}</td><td class="n">${kg2(r.kgMua)}</td>${partial ? `<td class="n">${kg2(r.kgGop)}</td>` : ''}</tr>`).join('')}
       <tr><td colspan="7"><b>Cộng: ${rows.length} lô gốc${hos.size ? `, ${hos.size} hộ nuôi` : ''}</b></td><td class="n"><b>${kg2(tongMua)}</b></td>${partial ? `<td class="n"><b>${kg2(tongGop)}</b></td>` : ''}</tr></tbody></table>
-    ${partial ? '<p class="note">Cột "Kg vào lô này" tính theo tỉ lệ chia khi lô gốc được tách hoặc đóng vào nhiều thùng (số ước tính theo khối lượng từng phần).</p>' : ''}
+    ${partial ? `<p class="note">Cột "Kg vào lô này" lấy theo số kg ghi khi ghép lô.${gop.uoc ? ' Phần đã tách hoặc chia ra nhiều thùng thì tính theo tỉ lệ khối lượng từng phần (số ước tính).' : ''}</p>` : ''}
     <div class="kv">
       <div>Tổng nguyên liệu vào lô: <b>${kg2(partial ? tongGop : tongMua)} kg</b></div>
       <div>Khối lượng lô hiện tại: <b>${kg2(now)} kg</b></div>
@@ -212,7 +189,7 @@ export async function phieuLoPage(query) {
   const x = loadLot(query.lot);
   if (!x) return null;
   const { l, anc, lots } = x;
-  const evs = eventsOf([...anc, l.id]);
+  const evs = eventsChuoi(l.id, { anc });
   const c = controlReport({ lotId: l.id }).chains[0] || null;
   const desc = descendants(l.id).length;
   const codeOf = (e) => (e.n > 1 ? `${fmtNum(e.n, 0)} ${lots[e.lotId]?.kind === 'thung' ? 'thùng' : 'mã'} (từ ${lots[e.lotId]?.code || ''})` : lots[e.lotId]?.code || '');
